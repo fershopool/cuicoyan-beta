@@ -96,16 +96,23 @@ function mapCard(kit, draft) {
   const previewPin = el('span', { className: 'pe-preview-pin' });
   const previewText = el('div', { className: 'map-popup' });
   refreshers.push(() => {
-    const label = categories.find((c) => c.slug === draft.map.category)?.label || '';
+    const label = categories.find((c) => c.slug === draft.map.category)?.label || draft.map.category;
     previewPin.replaceChildren(createMarkerElement({ mapIcon: draft.map.icon, mapColor: draft.map.color }, 'span'));
     previewText.replaceChildren(el('strong', { text: draft.name || 'Nombre del foro' }), el('span', { text: [draft.zone, label].filter(Boolean).join(' · ') }), draft.address ? el('small', { text: draft.address }) : null);
   });
-  const secondary = choices('Categorías secundarias', categories.map((c) => [c.slug, c.label]), (v) => draft.map.extra.includes(v), (v) => { draft.map.extra = draft.map.extra.includes(v) ? draft.map.extra.filter((c) => c !== v) : [...draft.map.extra, v]; });
-  refreshers.push(() => { draft.map.extra = draft.map.extra.filter((c) => c !== draft.map.category); });
+  const options = categories.map((c) => [c.slug, c.label]);
+  const secondary = kit.tags('map.extra', 'Categorías secundarias', options);
+  const primary = select('map.category', 'Categoría principal (filtro del mapa)', options, true);
+  const list = primary.querySelector('select');
+  // La principal puede ser una propia: se agrega como opción antes de seleccionarla.
+  const showOwn = () => { const value = draft.map.category; if (value && ![...list.options].some((o) => o.value === value)) list.append(el('option', { value, text: value })); list.value = value; };
+  const ownPrimary = kit.addOwn('Otra categoría principal', (value) => { draft.map.category = value; });
+  refreshers.push(showOwn, () => { draft.map.extra = draft.map.extra.filter((c) => c !== draft.map.category); });
+  showOwn();
   const body = [
     toggle('map.visible', 'Publicar mi foro en el mapa'),
     el('div', { className: 'pe-preview wide' }, [previewPin, previewText]),
-    select('map.category', 'Categoría principal (filtro del mapa)', categories.map((c) => [c.slug, c.label]), true), secondary,
+    primary, ownPrimary, secondary,
     choices('Icono del pin', PIN_ICONS.map(([value, name]) => [value, name, '', value]), (v) => draft.map.icon === v, (v) => { draft.map.icon = v; }, 'pin-icon'),
     choices('Color del pin', PALETTE.map((c) => [c, c, `background:${c}`]), (v) => draft.map.color === v, (v) => { draft.map.color = v; }, 'swatch'), color('map.color', 'Color propio'),
     text('map.lat', 'Latitud', { inputmode: 'decimal', max: 12, placeholder: '19.4326', check: coordCheck([-90, 90], 'La latitud'), warn: coordWarn }),

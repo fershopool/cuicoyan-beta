@@ -16,10 +16,10 @@ export function renderProfileEditor({ artist, profileId, note, switcher, saved, 
     heading: { eyebrow: 'Mi perfil', title: 'Edita tu perfil' }, backHref: routes.artistas,
     publicHref: null, switcher, remote: true, onRemoteSave, note,
     build: (kit, draft) => {
-      const { text, choices, card, toggle } = kit;
+      const { text, card, toggle } = kit;
       return [
         card('flower', 'Identidad', [text('name', 'Nombre público', { max: 160, check: required('El nombre') }), text('discipline', 'Disciplina', { placeholder: 'Danza, Música, Teatro…', max: 60 }), text('tagline', 'Etiqueta corta', { placeholder: 'Tradición, Cantautora…', max: 60 }), text('bio', 'Presentación breve', { area: true, max: 160, rows: 2 }), text('longBio', 'Biografía', { area: true, max: 5000, rows: 7 }),
-          choices('Disciplinas en tu perfil', categories.map((c) => [c.slug, c.label]), (v) => draft.categories.includes(v), (v) => { draft.categories = draft.categories.includes(v) ? draft.categories.filter((c) => c !== v) : [...draft.categories, v]; })]),
+          kit.tags('categories', 'Disciplinas en tu perfil', categories.map((c) => [c.slug, c.label]))]),
         ...lookCards(kit, draft),
         card('users', 'Contacto y redes', [text('website', 'Sitio web', { type: 'url', max: 500, placeholder: 'https://', check: urlOk }), text('email', 'Correo público', { type: 'email', max: 320, check: emailOk }), ...socialFields(kit)]),
         card('settings', 'Secciones visibles', [toggle('sections.bio', 'Biografía'), toggle('sections.dates', 'Próximas fechas'), toggle('sections.posts', 'Publicaciones')]),

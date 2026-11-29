@@ -33,6 +33,15 @@ export const CONCEPTUAL_COORDINATES = {
   'venue-demo-centro': [-99.1405, 19.4261],
 };
 
+// Categoría escrita a mano: si ya existe en el catálogo devuelve su slug; si no, el texto limpio (máx. 40).
+export function categoryValue(text, options = categories) {
+  const clean = String(text || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40).trim();
+  const same = (a) => a.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const found = options.find((c) => c.slug !== 'todos' && (same(c.label) === same(clean) || c.slug === same(clean)));
+  return found ? found.slug : clean;
+}
+export const MAX_CATEGORIES = 10;
+
 const slugsOf = (labels = []) => labels.map((l) => categories.find((c) => c.label === l)?.slug).filter(Boolean);
 const labelOf = (slug) => categories.find((c) => c.slug === slug)?.label || slug;
 const look = () => ({

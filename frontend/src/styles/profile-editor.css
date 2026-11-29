@@ -190,3 +190,5 @@
 }
 .pe-hero { position: relative; }
 .pe-hero > .favorite-button { position: absolute; z-index: 3; top: .8rem; right: .8rem; }
+.pe-own { display: flex; gap: .5rem; }
+.pe-own input { flex: 1; min-width: 0; }

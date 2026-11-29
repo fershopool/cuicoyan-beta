@@ -2,7 +2,7 @@
 import { el, $, announce } from '../utils/dom.js';
 import { icon } from './icons.js';
 import { avatar } from './cards.js';
-import { COVER_TONES, FONTS, SOCIALS, normalizeDraft, saveDraft, removeDraft } from '../services/profile-draft.service.js';
+import { COVER_TONES, FONTS, SOCIALS, MAX_CATEGORIES, categoryValue, normalizeDraft, saveDraft, removeDraft } from '../services/profile-draft.service.js';
 
 export const PALETTE = ['#E91662', '#8A3FFC', '#009BA5', '#E96F00', '#0B7A55', '#1766B3'];
 export const get = (o, p) => p.split('.').reduce((x, k) => x?.[k], o);
@@ -134,9 +134,28 @@ export function formKit(draft, onChange) {
     refreshers.push(() => boxes.forEach(([value, c]) => { c.checked = get(draft, path).includes(value); }));
     return el('fieldset', { className: 'pe-field wide pe-checks' }, [el('legend', { text: label }), el('div', { className: 'pe-checkgrid' }, boxes.map(([, c, name]) => el('label', { className: 'pe-toggle' }, [c, el('span', { text: name })])))]);
   };
+  // Campo «escribe la tuya»: Enter o botón entregan la categoría ya normalizada.
+  const addOwn = (label, add) => {
+    const input = el('input', { id: uid('own'), type: 'text', maxLength: 40, placeholder: 'Escribe la tuya y pulsa Agregar' });
+    const submit = () => { const value = categoryValue(input.value); if (!value) return; add(value); input.value = ''; changed(); };
+    input.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); submit(); } });
+    return field(label, el('span', { className: 'pe-own' }, [input, el('button', { type: 'button', className: 'button secondary', text: 'Agregar', onclick: submit })]), true, input.id);
+  };
+  // Chips del catálogo más las propias (guardadas como arreglo en `path`); tocar una elegida la quita.
+  const tags = (path, label, options) => {
+    const chips = el('div', { className: 'pe-chips' });
+    const toggleTag = (value) => { const now = get(draft, path); set(draft, path, now.includes(value) ? now.filter((v) => v !== value) : [...now, value].slice(0, MAX_CATEGORIES)); };
+    refreshers.push(() => {
+      const own = get(draft, path).filter((v) => !options.some(([value]) => value === v)).map((v) => [v, v]);
+      const focused = chips.contains(document.activeElement) ? document.activeElement.dataset.value : null;
+      chips.replaceChildren(...[...options, ...own].map(([value, name]) => el('button', { type: 'button', className: 'pe-chip', text: name, dataset: { value }, attrs: { 'aria-pressed': String(get(draft, path).includes(value)) }, onclick: () => { toggleTag(value); changed(); } })));
+      if (focused) [...chips.children].find((b) => b.dataset.value === focused)?.focus();
+    });
+    return el('div', { className: 'pe-field wide', attrs: { role: 'group', 'aria-label': label } }, [el('span', { className: 'pe-label', text: label }), chips, addOwn('Otra categoría', (v) => { if (!get(draft, path).includes(v)) toggleTag(v); })]);
+  };
   const card = (iconName, title, body, hint) => el('section', { className: 'pe-card' }, [el('div', { className: 'block-title' }, [el('h2', {}, [icon(iconName, { size: 24 }), title])]), hint ? el('p', { className: 'muted pe-hint', text: hint }) : null, el('div', { className: 'pe-grid' }, body)]);
   const validate = () => checks.filter(({ run }) => run()).map(({ control: c }) => c)[0] || null;
-  return { draft, refreshers, changed, field, control, text, range, select, toggle, color, choices, checkGroup, card, validate };
+  return { draft, refreshers, changed, field, control, text, range, select, toggle, color, choices, addOwn, tags, checkGroup, card, validate };
 }
 
 export const socialFields = (kit) => SOCIALS.map(([id, name, placeholder]) => kit.text(`social.${id}`, name, { placeholder }));

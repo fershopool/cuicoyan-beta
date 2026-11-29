@@ -1,3 +1,4 @@
+import { categoryValue } from '../frontend/src/services/profile-draft.service.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -126,4 +127,11 @@ test('la ficha publicada conserva el diseño y descarta lo peligroso', () => {
   assert.equal(draft.cover.image, 'https://sb/u/artist/a1/c.jpg');
   assert.equal(draft.avatar.full, true);
   assert.deepEqual(draft.categories, []);
+});
+
+test('categoría propia: reutiliza la del catálogo o conserva el texto limpio', () => {
+  assert.equal(categoryValue(' musica '), 'musica');
+  assert.equal(categoryValue('Artes Marciales'), 'artes-marciales');
+  assert.equal(categoryValue(' Circo  <b> '), 'Circo b');
+  assert.equal(categoryValue('   '), '');
 });
