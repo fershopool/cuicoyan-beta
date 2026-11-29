@@ -98,7 +98,7 @@ function mapCard(kit, draft) {
   refreshers.push(() => {
     const label = categories.find((c) => c.slug === draft.map.category)?.label || draft.map.category;
     previewPin.replaceChildren(createMarkerElement({ mapIcon: draft.map.icon, mapColor: draft.map.color }, 'span'));
-    previewText.replaceChildren(el('strong', { text: draft.name || 'Nombre del foro' }), el('span', { text: [draft.zone, label].filter(Boolean).join(' · ') }), draft.address ? el('small', { text: draft.address }) : null);
+    previewText.replaceChildren(el('strong', { text: draft.name || 'Nombre del foro' }), el('span', { text: [draft.zone, label].filter(Boolean).join(' · ') }), ...(draft.address ? [el('small', { text: draft.address })] : []));
   });
   const options = categories.map((c) => [c.slug, c.label]);
   const secondary = kit.tags('map.extra', 'Categorías secundarias', options);
