@@ -7,6 +7,7 @@ import { favoriteButton, eventDateParts, eventArtKeys, eventImageUrl, venueImage
 import { getFavorites, isFavorite, toggleFavorite } from '../services/favorites.service.js';
 import { isConfigured, getSession, signInWithGoogle } from '../services/supabase.service.js';
 import { getCategories, getVenueById, getArtistById } from '../services/content.service.js';
+import { listMine } from '../services/profiles-remote.service.js';
 import { mapView, miniMap } from './map.js';
 import { profileHero, safeUrl } from './profile-kit.js';
 import { storiesRow } from './stories.js';
@@ -216,8 +217,16 @@ export function renderArtistProfile(artist, { events }) {
   wrap('profile-page', [backLink('Regresar', routes.artistas), hero, custom?.sections.bio === false ? null : bio, custom?.sections.dates === false ? null : dates, isDemo(artist) ? demoNote('Perfil demostrativo: no se muestran contacto, redes ni métricas hasta contar con autorización.') : null, editButton('artista', artist)]);
 }
 
-// Solo con sesión: CSS oculta [data-session-only] sin sesión (profiles-remote.service.js).
-const editButton = (kind, record) => el('a', { className: 'button secondary', href: record.source === 'comunidad' ? `${routes.perfil}?tipo=${kind}` : `${routes.perfil}?tipo=${kind}&id=${record.slug}`, text: 'Editar perfil', attrs: { 'data-session-only': '' } });
+// «Editar perfil» aparece solo en un perfil propio (los de demostración no son de nadie).
+function editButton(kind, record) {
+  const slot = el('div');
+  if (record.source !== 'comunidad') return slot;
+  listMine(kind).then((mine) => {
+    const own = mine.find((profile) => `sb-${profile.id}` === record.id);
+    if (own) slot.append(el('a', { className: 'button secondary', href: `${routes.perfil}?tipo=${kind}&id=${own.id}`, text: 'Editar perfil' }));
+  }).catch(() => { /* sin sesión o sin red: no se muestra */ });
+  return slot;
+}
 const extLink = (href, label) => el('a', { href, text: label, target: '_blank', rel: 'noopener noreferrer' });
 
 // Filas de «Información del lugar» a partir del borrador del foro.

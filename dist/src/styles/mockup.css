@@ -671,3 +671,7 @@ button.story { padding: 0; border: 0; background: none; font-family: inherit; cu
 .minimap-actions { position: absolute; z-index: 2; right: .8rem; bottom: .8rem; left: .8rem; display: flex; gap: .5rem; }
 .minimap-actions .minimap-link { position: static; flex: 1; }
 .minimap-actions .minimap-link.go { background: linear-gradient(135deg, #E91662, #C20F8A); color: #fff; }
+/* Foto completa: sin círculo ni recorte. Con historia activa queda un aro fino alrededor. */
+img.avatar-full { object-fit: contain !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+:has(> img.avatar-full) { overflow: visible !important; background: none !important; border-color: transparent !important; box-shadow: none !important; }
+button.story .story-ring:not(.seen):has(> img.avatar-full) { box-shadow: 0 0 0 2.5px var(--primary) !important; }
