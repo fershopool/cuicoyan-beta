@@ -96,7 +96,8 @@ export function miniMap(box, venue) {
     try {
       const [maplibre, style] = await Promise.all([getMapEngine(), loadMapStyle()]);
       box.prepend(canvas);
-      const map = new maplibre.Map({ container: canvas, style, center: at, zoom: 14, interactive: false, attributionControl: { compact: true } });
+      const map = new maplibre.Map({ container: canvas, style, center: at, zoom: 14, interactive: false, attributionControl: false });
+      map.addControl(new maplibre.AttributionControl({ compact: true }), 'top-right'); // abajo la taparían los botones
       new maplibre.Marker({ element: createMarkerElement(venue, 'span'), anchor: 'bottom' }).setLngLat(at).addTo(map);
       map.on('load', () => { box.classList.add('minimap-ready'); map.resize(); });
     } catch (error) { canvas.remove(); console.error('mapa de la ficha', error); }

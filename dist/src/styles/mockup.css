@@ -668,3 +668,6 @@ button.story { padding: 0; border: 0; background: none; font-family: inherit; cu
 .venue-minimap .minimap-canvas { position: absolute; inset: 0; }
 .venue-minimap.minimap-ready > .minimap-pin, .venue-minimap.minimap-ready > .minimap-zone { display: none; }
 .venue-minimap .minimap-link { z-index: 2; }
+.minimap-actions { position: absolute; z-index: 2; right: .8rem; bottom: .8rem; left: .8rem; display: flex; gap: .5rem; }
+.minimap-actions .minimap-link { position: static; flex: 1; }
+.minimap-actions .minimap-link.go { background: linear-gradient(135deg, #E91662, #C20F8A); color: #fff; }

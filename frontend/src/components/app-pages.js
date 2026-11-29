@@ -239,6 +239,13 @@ function venueInfoRows(venue, d) {
   ].filter(Boolean);
 }
 
+// Indicaciones en Google Maps: al pin si las coordenadas son reales; si no, búsqueda por nombre y dirección.
+function directionsUrl(venue) {
+  const exact = venue.coordinates && !venue.mapPoint?.isConceptual;
+  const destination = exact ? `${venue.coordinates[1]},${venue.coordinates[0]}` : [venue.name, venue.address, venue.zone, 'CDMX'].filter(Boolean).join(', ');
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
+}
+
 export function renderVenueProfile(venue, { events }) {
   const d = venue.draft;
   const at = events.filter((event) => event.venueId === venue.id);
@@ -246,7 +253,7 @@ export function renderVenueProfile(venue, { events }) {
   const typeLabel = (type) => VENUE_TYPES.find(([value]) => value === type)?.[1];
   const hero = d ? profileHero(venue, d, { eyebrow: 'Foro cultural · CDMX', tags: (x) => [typeLabel(x.type), x.zone] }).node : el('section', { className: `venue-hero${photo ? '' : ' no-photo'}` }, [photo ? el('img', { className: 'venue-hero-photo', src: venue.slug === 'foro-alicia' ? asset('foro-alicia-hero') : photo, alt: '', decoding: 'async' }) : null, el('div', { className: 'venue-hero-copy' }, [el('span', { className: 'venue-kicker' }, [el('span', { className: 'place-badge small', attrs: { 'aria-hidden': 'true' } }, [icon('flower', { size: 20, strokeWidth: 1.6 })]), 'Foro cultural · CDMX']), el('h1', { text: venue.name }), el('p', { text: venue.description })])]);
   const info = d ? venueInfoRows(venue, d) : [['pin', 'Dirección', [venue.zone, venue.address].filter(Boolean).join(' · ')], ['clock', 'Horario', 'Por confirmar'], ['phone', 'Contacto', 'Por confirmar'], ['access', 'Accesibilidad', 'Por confirmar']];
-  const card = el('section', { className: 'venue-info' }, [el('h3', {}, [icon('flower', { size: 22 }), 'Información del lugar']), el('div', { className: 'venue-info-grid' }, [el('dl', {}, info.map(([iconName, term, value]) => el('div', {}, [icon(iconName, { size: 24 }), el('dt', { text: term }), el('dd', {}, [value])]))), el('div', { className: 'venue-minimap' }, [el('span', { className: 'minimap-pin', attrs: { 'aria-hidden': 'true' } }, [icon(venue.mapIcon || 'flower', { size: 26, strokeWidth: 1.5 })]), el('span', { className: 'minimap-zone', text: venue.zone }), venue.mapVisible === false ? null : el('a', { className: 'minimap-link', href: `${routes.mapa}?foro=${venue.slug}` }, ['Ver en mapa', icon('external', { size: 18 })])])])]);
+  const card = el('section', { className: 'venue-info' }, [el('h3', {}, [icon('flower', { size: 22 }), 'Información del lugar']), el('div', { className: 'venue-info-grid' }, [el('dl', {}, info.map(([iconName, term, value]) => el('div', {}, [icon(iconName, { size: 24 }), el('dt', { text: term }), el('dd', {}, [value])]))), el('div', { className: 'venue-minimap' }, [el('span', { className: 'minimap-pin', attrs: { 'aria-hidden': 'true' } }, [icon(venue.mapIcon || 'flower', { size: 26, strokeWidth: 1.5 })]), el('span', { className: 'minimap-zone', text: venue.zone }), venue.mapVisible === false ? null : el('div', { className: 'minimap-actions' }, [el('a', { className: 'minimap-link', href: `${routes.mapa}?foro=${venue.slug}` }, ['Ver en mapa']), el('a', { className: 'minimap-link go', href: directionsUrl(venue), target: '_blank', rel: 'noopener noreferrer', attrs: { 'aria-label': `Ir a ${venue.name} con Google Maps` } }, ['Ir', icon('external', { size: 18 })])])])])]);
   const show = (key) => d?.sections[key] !== false;
   const box = card.querySelector('.venue-minimap');
   if (box && venue.mapVisible !== false) miniMap(box, venue);
