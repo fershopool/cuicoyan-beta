@@ -236,7 +236,11 @@ export function createEditor({ kind, slug, record, base, saved: stored, working,
         catch (error) { if (!saveDraft(kind, slug, draft)) throw new Error('No se pudo guardar ni en la base ni en este navegador. Inténtalo de nuevo.'); throw new Error(`${error.message || 'No se pudo guardar el perfil.'} Guardamos una copia en este navegador.`); }
       } else if (!saveDraft(kind, slug, draft)) throw new Error('No se pudo guardar: las imágenes pesan demasiado para este navegador. Quita o reduce fotos e inténtalo de nuevo.');
       saved = clone(draft); kit.changed(); savebarStatus.textContent = 'Guardado ✓'; announce('Perfil guardado');
-    } catch (error) { errorBox.textContent = error.message || 'No se pudo guardar el perfil.'; saveButton.disabled = false; }
+    } catch (error) {
+      // El motivo se ve en la barra de guardado, que siempre está a la vista (el cuadro del formulario queda al final).
+      errorBox.textContent = error.message || 'No se pudo guardar el perfil.'; saveButton.disabled = false;
+      savebarStatus.textContent = errorBox.textContent; savebarStatus.classList.add('dirty');
+    }
   });
   window.addEventListener('beforeunload', (event) => { if (isDirty()) { event.preventDefault(); event.returnValue = ''; } });
   kit.changed();

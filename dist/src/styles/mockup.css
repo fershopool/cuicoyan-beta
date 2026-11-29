@@ -665,3 +665,6 @@ button.story { padding: 0; border: 0; background: none; font-family: inherit; cu
 .story-caption { margin: 0 0 .8rem; overflow-wrap: anywhere; }
 .story-position { color: var(--muted); font-size: .8rem; font-weight: 600; }
 .story-nav { display: flex; justify-content: space-between; gap: .5rem; }
+.venue-minimap .minimap-canvas { position: absolute; inset: 0; }
+.venue-minimap.minimap-ready > .minimap-pin, .venue-minimap.minimap-ready > .minimap-zone { display: none; }
+.venue-minimap .minimap-link { z-index: 2; }

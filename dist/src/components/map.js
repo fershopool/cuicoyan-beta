@@ -86,7 +86,24 @@ export function createMarkerElement(venue, tag = 'button') {
   return marker;
 }
 
-function mountCartography(mapCard, canvas, venues, select, status) {
+/** Mapa fijo de la ficha de un foro. Si no hay coordenadas o falla, queda el dibujo de respaldo. */
+export function miniMap(box, venue) {
+  const at = venueCoordinates(venue);
+  if (!at) return;
+  window.setTimeout(async () => {
+    if (!box.isConnected) return;
+    const canvas = el('div', { className: 'minimap-canvas', attrs: { role: 'img', 'aria-label': `Ubicación de ${venue.name}` } });
+    try {
+      const [maplibre, style] = await Promise.all([getMapEngine(), loadMapStyle()]);
+      box.prepend(canvas);
+      const map = new maplibre.Map({ container: canvas, style, center: at, zoom: 14, interactive: false, attributionControl: { compact: true } });
+      new maplibre.Marker({ element: createMarkerElement(venue, 'span'), anchor: 'bottom' }).setLngLat(at).addTo(map);
+      map.on('load', () => { box.classList.add('minimap-ready'); map.resize(); });
+    } catch (error) { canvas.remove(); console.error('mapa de la ficha', error); }
+  }, 0);
+}
+
+function mountCartography(mapCard, canvas, venues, select, status, selectedId) {
   window.setTimeout(async () => {
     if (!mapCard.isConnected) return;
     try {
@@ -125,7 +142,9 @@ function mountCartography(mapCard, canvas, venues, select, status) {
         mapCard.classList.add('map-ready');
         const published = venues.filter((venue) => venue.coordinates);
         status.textContent = published.length ? `Cartografía local activa · ${markers.size} espacios publicados` : `Cartografía local activa · ${markers.size} espacios conceptuales`;
-        select(venues.find((venue) => venue.id === 'venue-alicia')?.id || venues[0]?.id);
+        const initial = venues.find((venue) => venue.id === selectedId);
+        // Si se llega con «Ver en mapa», el mapa se centra en ese foro.
+        select(initial?.id || venues[0]?.id, { center: Boolean(initial) && initial.id !== 'venue-alicia' });
         map.resize();
       });
 
@@ -187,6 +206,6 @@ export function mapView(venues, selectedId = 'venue-alicia', onSelect = null) {
   });
   function filter(slug) { current = slug; map._applyFilter(); return venues.filter(matches).map((venue) => venue.id); }
 
-  mountCartography(map, canvas, venues, select, status);
+  mountCartography(map, canvas, venues, select, status, selectedId);
   return { map, list, select, filter };
 }

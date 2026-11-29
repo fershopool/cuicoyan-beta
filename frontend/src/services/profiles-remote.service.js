@@ -56,7 +56,7 @@ export async function saveProfile(kind, id, { name, data, avatar_path, cover_pat
   return fromRow(updated);
 }
 
-// Pasa a revisión. Editar un perfil publicado lo regresa a 'pending' en la base (trigger/RLS).
+// Pasa a revisión (solo borradores y rechazados). Un perfil publicado se edita sin volver a revisión.
 export async function submitForReview(kind, id) {
   const { table } = kindConfig(kind);
   const sb = await client();

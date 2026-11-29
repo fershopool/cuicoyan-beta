@@ -7,7 +7,7 @@ import { favoriteButton, eventDateParts, eventArtKeys, eventImageUrl, venueImage
 import { getFavorites, isFavorite, toggleFavorite } from '../services/favorites.service.js';
 import { isConfigured, getSession, signInWithGoogle } from '../services/supabase.service.js';
 import { getCategories, getVenueById, getArtistById } from '../services/content.service.js';
-import { mapView } from './map.js';
+import { mapView, miniMap } from './map.js';
 import { profileHero, safeUrl } from './profile-kit.js';
 import { storiesRow } from './stories.js';
 import { DAYS, SERVICES, ACCESS, VENUE_TYPES, SOCIALS } from '../services/profile-draft.service.js';
@@ -191,7 +191,8 @@ export function renderMapPage(venues) {
     selectedLink.replaceChildren(placeBadge(), el('span', { className: 'place-link-text' }, [el('strong', { text: venue.name }), el('span', { text: placeWhere(venue) })]), icon('chevron', { size: 22 }));
     selectedLink.href = routes.foro(venue.slug);
   }
-  const { shell, rows, initial, view } = mapBlock(venues, 'venue-alicia', paintSelected);
+  const wanted = new URLSearchParams(window.location.search).get('foro');
+  const { shell, rows, initial, view } = mapBlock(venues, venues.find((venue) => venue.slug === wanted)?.id || 'venue-alicia', paintSelected);
   const present = new Set(venues.flatMap((venue) => venue.categorySlugs || []));
   const filterChips = getCategories().filter((category) => category.slug === 'todos' || present.has(category.slug)).map((category) => { const chip = el('button', { type: 'button', className: 'pe-chip', text: category.label, attrs: { 'aria-pressed': String(category.slug === 'todos') } }); chip.addEventListener('click', () => { const ids = view.filter(category.slug); filterChips.forEach((other) => other.setAttribute('aria-pressed', String(other === chip))); rows.forEach((row) => { row.hidden = !ids.includes(row.dataset.venueId); }); announce(`${ids.length} espacios`); }); return chip; });
   const filters = el('div', { className: 'pe-chips map-filter', attrs: { role: 'group', 'aria-label': 'Filtrar el mapa por categoría' } }, filterChips);
@@ -247,6 +248,8 @@ export function renderVenueProfile(venue, { events }) {
   const info = d ? venueInfoRows(venue, d) : [['pin', 'Dirección', [venue.zone, venue.address].filter(Boolean).join(' · ')], ['clock', 'Horario', 'Por confirmar'], ['phone', 'Contacto', 'Por confirmar'], ['access', 'Accesibilidad', 'Por confirmar']];
   const card = el('section', { className: 'venue-info' }, [el('h3', {}, [icon('flower', { size: 22 }), 'Información del lugar']), el('div', { className: 'venue-info-grid' }, [el('dl', {}, info.map(([iconName, term, value]) => el('div', {}, [icon(iconName, { size: 24 }), el('dt', { text: term }), el('dd', {}, [value])]))), el('div', { className: 'venue-minimap' }, [el('span', { className: 'minimap-pin', attrs: { 'aria-hidden': 'true' } }, [icon(venue.mapIcon || 'flower', { size: 26, strokeWidth: 1.5 })]), el('span', { className: 'minimap-zone', text: venue.zone }), venue.mapVisible === false ? null : el('a', { className: 'minimap-link', href: `${routes.mapa}?foro=${venue.slug}` }, ['Ver en mapa', icon('external', { size: 18 })])])])]);
   const show = (key) => d?.sections[key] !== false;
+  const box = card.querySelector('.venue-minimap');
+  if (box && venue.mapVisible !== false) miniMap(box, venue);
   const gallery = d?.gallery.length ? el('section', { className: 'profile-block' }, [sectionTitle('image', 'Galería'), el('div', { className: 'venue-gallery' }, d.gallery.map((src, index) => el('img', { src, alt: `Foto ${index + 1} de ${venue.name}`, loading: 'lazy', decoding: 'async' })))]) : null;
   wrap('venue-page', [el('div', { className: 'detail-back' }, [el('a', { className: 'back-circle', href: routes.foros, attrs: { 'aria-label': 'Volver a foros' } }, [icon('back', { size: 24 })]), el('span', { text: 'Detalle del espacio' })]), hero, show('about') ? el('section', { className: 'profile-block' }, [sectionTitle('flower', 'Sobre el espacio'), el('p', { className: 'profile-bio', text: d?.longBio || venue.description })]) : null, show('info') ? card : null, show('gallery') ? gallery : null, show('dates') ? el('section', { className: 'profile-block' }, [sectionTitle('flower', 'Próximas fechas', seeAll(routes.eventos)), at.length ? el('div', { className: 'event-rows' }, at.map(eventRow)) : el('p', { className: 'muted', text: 'Aún no hay fechas confirmadas.' })]) : null, isDemo(venue) ? demoNote('Espacio demostrativo: horarios, contacto y accesibilidad requieren una fuente aprobada.') : null, editButton('foro', venue)]);
 }

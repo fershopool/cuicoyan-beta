@@ -128,8 +128,6 @@ async function editorPage(kind, profile, mount) {
       if (avatarPath) draft.avatar.image = await publicUrl(avatarPath);
       if (coverPath) draft.cover.image = await publicUrl(coverPath);
       Object.assign(profile, { name: draft.name, avatarPath, coverPath });
-      // Editar un perfil publicado lo regresa a revisión: repintar el estado.
-      if (profile.status === 'published') setTimeout(() => renderProfilePage(mount), 0);
     } catch (failure) {
       if (profile.status === 'pending') throw new Error('Tu perfil está en revisión y no admite cambios por ahora.');
       throw new Error(saveMessage(failure));
@@ -184,7 +182,7 @@ function statusBanner(profile, hasWorking, onSubmit) {
   const children = [el('p', {}, [el('strong', { text: `Estado: ${STATUS_LABELS[profile.status] || profile.status}` })])];
   if (profile.status === 'rejected' && profile.reviewNote) children.push(el('p', { text: `Motivo de la revisión: ${profile.reviewNote}` }));
   if (profile.status === 'pending') children.push(el('p', { className: 'muted', text: 'Tu perfil está en revisión antes de publicarse. Hasta que se apruebe o rechace no se pueden guardar cambios (salvo administradoras).' }));
-  if (profile.status === 'published') children.push(el('p', { className: 'muted', text: 'Si editas un perfil publicado, vuelve a revisión.' }));
+  if (profile.status === 'published') children.push(el('p', { className: 'muted', text: 'Tu perfil está publicado: los cambios que guardes se ven de inmediato.' }));
   if (hasWorking) children.push(el('p', { className: 'muted', text: 'Tienes cambios que no llegaron a la base. Se guardaron en este navegador; guarda de nuevo para enviarlos.' }));
   if (canSubmit(profile.status)) children.push(el('button', { className: 'button secondary', type: 'button', text: 'Enviar a revisión', onclick: onSubmit }));
   return el('section', { className: 'notice profile-status', attrs: { role: 'status' } }, children);
