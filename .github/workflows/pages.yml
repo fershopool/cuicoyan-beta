@@ -58,7 +58,6 @@ jobs:
             jq -nr --arg v "$CFG_KEY" '$v | tojson' | tr -d '\n'
             printf '};\n'
           } > dist/public/config.js
-          cp dist/index.html dist/404.html
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

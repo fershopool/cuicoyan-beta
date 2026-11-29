@@ -9,6 +9,7 @@ import { isConfigured, getSession, signInWithGoogle } from '../services/supabase
 import { getCategories, getVenueById, getArtistById } from '../services/content.service.js';
 import { mapView } from './map.js';
 import { profileHero, safeUrl } from './profile-kit.js';
+import { storiesRow } from './stories.js';
 import { DAYS, SERVICES, ACCESS, VENUE_TYPES, SOCIALS } from '../services/profile-draft.service.js';
 
 const mount = (main) => { $('#app').replaceWith(main); return main; };
@@ -82,7 +83,7 @@ export function renderArtistsPage(artists, events) {
   const eventOf = (artist) => events.find((event) => event.id === artist.nextEventId);
   const disciplines = [...new Set(artists.map((artist) => artist.discipline))];
 
-  const stories = el('div', { className: 'stories', attrs: { role: 'list', 'aria-label': 'Perfiles destacados' } }, artists.map((artist) => el('a', { className: 'story', href: routes.artista(artist.slug), attrs: { role: 'listitem' } }, [el('span', { className: 'story-ring' }, [avatar(artist)]), el('span', { text: artist.name.split(' ')[0] })])));
+  const stories = storiesRow('artista', artists);
   const tabs = [['conocer', 'Conocer más'], ['tribu', 'Mi tribu']].map(([key, label]) => { const button = el('button', { className: 'seg', type: 'button', text: label, attrs: { role: 'tab' } }); button.addEventListener('click', () => { state.tab = key; paint(); }); button.dataset.key = key; return button; });
   const input = el('input', { type: 'search', name: 'q', placeholder: 'Busca por nombre o disciplina', attrs: { 'aria-label': 'Buscar artistas' } });
   input.addEventListener('input', () => { state.q = input.value; paint(); });
@@ -295,7 +296,7 @@ export function renderVenuesPage(venues) {
   const input = el('input', { type: 'search', name: 'q', placeholder: 'Busca foros y espacios', attrs: { 'aria-label': 'Buscar foros y espacios' } });
   const paint = () => { const query = normalizeText(input.value); const items = venues.filter((venue) => !query || normalizeText(`${venue.name} ${venue.zone} ${venue.description} ${(venue.categories || []).join(' ')}`).includes(query)); list.replaceChildren(...(items.length ? items.map(venueRow) : [el('div', { className: 'empty-state' }, [el('h3', { text: 'No encontramos espacios' }), el('p', { className: 'muted', text: 'Prueba con otra palabra.' })])])); };
   input.addEventListener('input', paint);
-  wrap('venues-page', [pageHead('Espacios culturales', 'Foros', el('span', { className: 'app-count', text: `${venues.length} espacios` })), el('div', { className: 'app-search' }, [icon('search', { size: 24 }), input, el('a', { className: 'filter-button', href: routes.mapa, attrs: { 'aria-label': 'Ver en el mapa' } }, [icon('map', { size: 22 })])]), list, demoNote('Directorio local con zonas generales y puntos conceptuales por verificar.')]);
+  wrap('venues-page', [pageHead('Espacios culturales', 'Foros', el('span', { className: 'app-count', text: `${venues.length} espacios` })), storiesRow('foro', venues), el('div', { className: 'app-search' }, [icon('search', { size: 24 }), input, el('a', { className: 'filter-button', href: routes.mapa, attrs: { 'aria-label': 'Ver en el mapa' } }, [icon('map', { size: 22 })])]), list, demoNote('Directorio local con zonas generales y puntos conceptuales por verificar.')]);
   paint();
 }
 

@@ -15,6 +15,9 @@ const cuicoyanApiUrl = process.env.VITE_CUICOYAN_API_URL || '';
 const cuicoyanAllowedOrigins = process.env.VITE_CUICOYAN_ALLOWED_ORIGINS || '';
 const idpFailureGraceSeconds = Number(process.env.VITE_IDP_FAILURE_GRACE_SECONDS || 300);
 await writeFile(path.join(dist, 'src/config/site-base.js'), `export const siteBase = ${JSON.stringify(baseUrl)};\nexport const cuicoyanApiUrl = ${JSON.stringify(cuicoyanApiUrl)};\nexport const cuicoyanAllowedOrigins = ${JSON.stringify(cuicoyanAllowedOrigins)};\nexport const idpFailureGraceSeconds = ${idpFailureGraceSeconds};\n`);
+// GitHub Pages sirve 404.html en rutas sin archivo (fichas de perfiles nuevos): sus recursos deben ir con ruta absoluta.
+const home = await readFile(path.join(dist, 'index.html'), 'utf8');
+await writeFile(path.join(dist, '404.html'), home.replace(/(src|href)="\.\//g, `$1="${baseUrl}`));
 // Evita publicar el manifiesto de desarrollo de npm en el hosting estático.
 await rm(path.join(dist, 'package.json'), { force: true });
 await rm(path.join(dist, 'vite.config.js'), { force: true });

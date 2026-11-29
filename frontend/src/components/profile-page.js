@@ -158,7 +158,8 @@ async function editorPage(kind, profile, mount) {
 async function imagePath(kind, id, label, value, currentPath) {
   if (!value) return null;
   if (!String(value).startsWith('data:')) return currentPath || null;
-  return uploadImage(kind, id, dataUrlToBlob(value), imageFileName(label, dataUrlType(value)));
+  try { return await uploadImage(kind, id, dataUrlToBlob(value), imageFileName(label, dataUrlType(value))); }
+  catch (failure) { console.error('subir imagen', failure); throw new Error(`No pudimos subir la imagen (${String(failure?.message || 'sin detalle').slice(0, 120)}).`); }
 }
 
 function dataUrlType(dataUrl) {
@@ -173,7 +174,7 @@ function dataUrlToBlob(dataUrl) {
 
 function saveMessage(failure) {
   const message = failure?.message || '';
-  if (/2 MB|JPG, PNG|vacía/.test(message)) return message;
+  if (/2 MB|JPG, PNG|vacía|subir la imagen/.test(message)) return message;
   if (message === 'perfil-no-encontrado') return 'No encontramos este perfil en tu cuenta.';
   if (message === 'sin-sesion') return 'Tu sesión venció. Inicia sesión de nuevo.';
   return 'No pudimos guardar en la base de datos.';

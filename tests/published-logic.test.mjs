@@ -1,3 +1,4 @@
+import { groupStories } from '../frontend/src/services/stories-logic.js';
 import { categoryValue } from '../frontend/src/services/profile-draft.service.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -134,4 +135,13 @@ test('categoría propia: reutiliza la del catálogo o conserva el texto limpio',
   assert.equal(categoryValue('Artes Marciales'), 'artes-marciales');
   assert.equal(categoryValue(' Circo  <b> '), 'Circo b');
   assert.equal(categoryValue('   '), '');
+});
+
+test('historias: agrupa por perfil, ordena por fecha y descarta vencidas', () => {
+  const now = Date.parse('2026-11-29T12:00:00Z');
+  const row = (id, created, expires, extra = { artist_id: 'a' }) => ({ id, image_path: 'u/x.jpg', created_at: created, expires_at: expires, ...extra });
+  const rows = [row(2, '2026-11-29T11:00:00Z', '2026-11-30T11:00:00Z'), row(1, '2026-11-29T10:00:00Z', '2026-11-30T10:00:00Z'), row(3, '2026-11-27T10:00:00Z', '2026-11-28T10:00:00Z'), row(4, '2026-11-29T10:00:00Z', '2026-11-30T10:00:00Z', { venue_id: 'v' })];
+  const groups = groupStories(rows, 'artista', (p) => `https://sb/${p}`, now);
+  assert.deepEqual([...groups.keys()], ['sb-a']);
+  assert.deepEqual(groups.get('sb-a').map((s) => s.id), [1, 2]);
 });
