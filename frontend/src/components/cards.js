@@ -11,7 +11,10 @@ export function avatar(artist, className = 'avatar') {
   const file = avatarFiles[artist.slug];
   // «Foto completa» elegida en el editor: la miniatura tampoco la recorta.
   const full = artist.draft?.avatar?.full && artist.draft.avatar.image;
-  if (full) return el('img', { className: `${className} avatar-full`, src: full, alt: '', loading: 'lazy', decoding: 'async' });
+  if (full) {
+    const aura = artist.draft.avatar.glowColor;
+    return el('img', { className: `${className} avatar-full`, src: full, alt: '', loading: 'lazy', decoding: 'async', style: /^#[0-9a-f]{6}$/i.test(aura) ? `--aura:${aura}` : undefined });
+  }
   if (artist.photo) return el('img', { className, src: artist.photo, alt: '', loading: 'lazy', decoding: 'async' });
   if (file) return el('img', { className, src: asset(file), alt: '', loading: 'lazy', decoding: 'async' });
   return el('span', { className: `${className} avatar-initials`, attrs: { 'aria-hidden': 'true' }, text: artist.name.split(' ').map((part) => part[0]).join('').slice(0, 2) });

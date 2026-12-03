@@ -1,3 +1,4 @@
+import { eventFromRow } from '../frontend/src/services/events-logic.js';
 import { groupStories } from '../frontend/src/services/stories-logic.js';
 import { categoryValue } from '../frontend/src/services/profile-draft.service.js';
 import assert from 'node:assert/strict';
@@ -144,4 +145,14 @@ test('historias: agrupa por perfil, ordena por fecha y descarta vencidas', () =>
   const groups = groupStories(rows, 'artista', (p) => `https://sb/${p}`, now);
   assert.deepEqual([...groups.keys()], ['sb-a']);
   assert.deepEqual(groups.get('sb-a').map((s) => s.id), [1, 2]);
+});
+
+test('eventos: solo de perfiles publicados, con lugar y fecha', () => {
+  const options = { artists: [{ id: 'sb-a', name: 'Ana' }], venues: [{ id: 'sb-v', name: 'Foro X', zone: 'Roma' }], mediaUrl: (p) => `https://sb/${p}`, dateLabel: () => 'Sáb 5 de diciembre · 8:00 p. m.' };
+  const base = { id: '1', title: 'Concierto', starts_at: '2026-12-05T20:00:00Z', place: 'Plaza', category: 'musica' };
+  const own = eventFromRow({ ...base, artist_id: 'a' }, options);
+  assert.deepEqual([own.venueName, own.venueId, own.artistIds, own.slug], ['Plaza', '', ['sb-a'], 'evento-1']);
+  const hosted = eventFromRow({ ...base, venue_id: 'v', image_path: '../x' }, options);
+  assert.deepEqual([hosted.venueName, hosted.venueId, hosted.venueZone, hosted.imageUrl], ['Foro X', 'sb-v', 'Roma', '']);
+  assert.equal(eventFromRow({ ...base, artist_id: 'otro' }, options), null);
 });

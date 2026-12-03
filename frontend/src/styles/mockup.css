@@ -675,3 +675,21 @@ button.story { padding: 0; border: 0; background: none; font-family: inherit; cu
 img.avatar-full { object-fit: contain !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
 :has(> img.avatar-full) { overflow: visible !important; background: none !important; border-color: transparent !important; box-shadow: none !important; }
 button.story .story-ring:not(.seen):has(> img.avatar-full) { box-shadow: 0 0 0 2.5px var(--primary) !important; }
+/* La figura en PNG sobresale de su espacio, con aura del color elegido. */
+img.avatar-full { position: relative; z-index: 1; transform: scale(1.38) translateY(-5%); filter: drop-shadow(0 0 2px var(--aura, var(--primary))) drop-shadow(0 6px 9px color-mix(in srgb, var(--aura, #E91662) 70%, transparent)); transition: transform .2s ease; }
+a:hover img.avatar-full, button:hover img.avatar-full, article:hover img.avatar-full { transform: scale(1.5) translateY(-7%) rotate(-3deg); }
+.stories:has(img.avatar-full) { padding-top: 1.1rem; }
+@media (prefers-reduced-motion: reduce) { img.avatar-full { transition: none; } }
+/* Mi perfil: tarjetas propias y diálogo de eventos. */
+.hub-list { display: grid; gap: 1rem; }
+.hub-card { display: flex; flex-wrap: wrap; align-items: center; gap: 1.1rem; padding: 1.1rem 1.25rem; border: 1px solid var(--border); border-radius: 22px; background: var(--surface); }
+.hub-face { display: grid; width: 84px; height: 84px; flex: none; place-items: center; border-radius: 50%; }
+.hub-face .avatar { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.hub-face .avatar-initials { display: grid; place-items: center; border: 2px solid var(--primary); color: var(--primary); font-size: 1.6rem; font-weight: 800; }
+.hub-text { flex: 1 1 200px; }
+.hub-text h2 { margin: .1rem 0; }
+.hub-actions, .hub-add { display: flex; flex-wrap: wrap; gap: .6rem; }
+.hub-add { margin-top: 1.2rem; }
+.event-dialog { width: min(560px, calc(100vw - 32px)); overflow-y: auto; }
+.event-own-list { display: grid; gap: .5rem; margin: .6rem 0 1.2rem; padding: 0; list-style: none; }
+.event-own-list li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }

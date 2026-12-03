@@ -7,18 +7,22 @@ import help from '../data/help.json' with { type: 'json' };
 import { CONTENT_STATUS, isVisible } from '../config/content-status.js';
 import { withDraft } from './profile-draft.service.js';
 import { fetchPublishedArtists, fetchPublishedVenues } from './published-profiles.service.js';
+import { fetchUpcomingEvents } from './events.service.js';
+import { eventFromRow } from './events-logic.js';
 
 const visible = (items) => items.filter(isVisible);
 
 // Perfiles aprobados en Supabase, cargados una vez por sesión. Van antes que el contenido demo.
 let publishedArtists = [];
 let publishedVenues = [];
+let publishedEvents = [];
 let publishedLoad = null;
 export function loadPublishedProfiles() {
-  publishedLoad ??= Promise.all([fetchPublishedArtists(), fetchPublishedVenues()])
-    .then(([artistRows, venueRows]) => {
+  publishedLoad ??= Promise.all([fetchPublishedArtists(), fetchPublishedVenues(), fetchUpcomingEvents()])
+    .then(([artistRows, venueRows, agenda]) => {
       publishedArtists = artistRows;
       publishedVenues = venueRows;
+      publishedEvents = agenda.rows.map((row) => eventFromRow(row, { artists: artistRows, venues: venueRows, mediaUrl: agenda.mediaUrl, dateLabel })).filter(Boolean);
       return true;
     })
     .catch(() => false);
@@ -26,7 +30,7 @@ export function loadPublishedProfiles() {
 }
 loadPublishedProfiles();
 
-export const getEvents = () => visible(events);
+export const getEvents = () => [...publishedEvents, ...visible(events)];
 export const getArtists = () => [...publishedArtists, ...visible(artists).map((item) => withDraft('artista', item))];
 export const getVenues = () => [...publishedVenues, ...visible(venues).map((item) => withDraft('foro', item))];
 export const getCategories = () => categories;

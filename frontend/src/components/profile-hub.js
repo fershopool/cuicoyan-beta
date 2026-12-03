@@ -1,0 +1,93 @@
+// /perfil/ con perfiles creados: tus artistas y foros, y la publicación de eventos de los ya aprobados.
+import { el, announce } from '../utils/dom.js';
+import { routes } from '../config/routes.js';
+import { avatar } from './cards.js';
+import { readImage } from './profile-kit.js';
+import { openDialog } from './stories.js';
+import { getCategories } from '../services/content.service.js';
+import { publicUrl } from '../services/profiles-remote.service.js';
+import { STATUS_LABELS, MAX_PER_KIND } from '../services/profiles-logic.js';
+import { listProfileEvents, createEvent, deleteEvent } from '../services/events.service.js';
+
+const KIND_TITLE = { artista: 'Artista', foro: 'Foro cultural' };
+const when = (value) => new Date(value).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
+
+function eventsDialog(profile) {
+  const { kind } = profile;
+  const input = (id, props) => el('input', { id, ...props });
+  const title = input('ev-title', { type: 'text', maxLength: 160 });
+  const date = input('ev-date', { type: 'datetime-local' });
+  const place = input('ev-place', { type: 'text', maxLength: 160, placeholder: 'Nombre del lugar y colonia' });
+  const price = input('ev-price', { type: 'text', maxLength: 60, placeholder: 'Entrada libre, $150…' });
+  const category = el('select', { id: 'ev-category' }, getCategories().filter((c) => c.slug !== 'todos').map((c) => el('option', { value: c.slug, text: c.label })));
+  const description = el('textarea', { id: 'ev-description', maxLength: 2000, rows: 3 });
+  const file = input('ev-image', { type: 'file', accept: 'image/*' });
+  const message = el('p', { className: 'form-error', attrs: { role: 'alert' } });
+  const submit = el('button', { type: 'submit', className: 'button', text: 'Publicar evento' });
+  const field = (label, control) => el('div', { className: 'pe-field' }, [el('label', { htmlFor: control.id, text: label }), control]);
+  const list = el('ul', { className: 'event-own-list', attrs: { 'aria-live': 'polite' } });
+
+  const paint = async () => {
+    try {
+      const rows = await listProfileEvents(kind, profile.id);
+      list.replaceChildren(...(rows.length ? rows.map((row) => el('li', {}, [
+        el('span', {}, [el('a', { href: routes.evento(`evento-${row.id}`), text: row.title }), el('small', { className: 'muted', text: ` · ${when(row.starts_at)}` })]),
+        el('button', { type: 'button', className: 'button ghost', text: 'Eliminar', onclick: async () => {
+          if (!window.confirm(`¿Eliminar «${row.title}»?`)) return;
+          try { await deleteEvent(row.id); announce('Evento eliminado'); paint(); } catch { message.textContent = 'No pudimos eliminar el evento.'; }
+        } }),
+      ])) : [el('li', { className: 'muted', text: 'Aún no has publicado eventos.' })]));
+    } catch (error) { console.error('eventos', error); list.replaceChildren(el('li', { className: 'form-error', text: 'No pudimos cargar tus eventos.' })); }
+  };
+
+  const form = el('form', { className: 'pe-form', attrs: { novalidate: '' } }, [
+    field('Título', title), field('Fecha y hora', date), kind === 'artista' ? field('Lugar', place) : null,
+    field('Precio', price), field('Categoría', category), field('Descripción', description), field('Imagen (opcional)', file), message, submit,
+  ]);
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    message.textContent = '';
+    if (title.value.trim().length < 3) { message.textContent = 'Escribe un título de al menos 3 letras.'; title.focus(); return; }
+    const starts = new Date(date.value);
+    if (!date.value || Number.isNaN(starts.getTime()) || starts < new Date()) { message.textContent = 'Elige una fecha y hora futuras.'; date.focus(); return; }
+    if (kind === 'artista' && !place.value.trim()) { message.textContent = 'Escribe dónde será.'; place.focus(); return; }
+    submit.disabled = true;
+    try {
+      const image = file.files[0] ? await (await fetch(await readImage(file.files[0], 1280, false))).blob() : null;
+      await createEvent(kind, profile.id, { title: title.value.trim(), starts_at: starts.toISOString(), place: place.value.trim(), price: price.value.trim(), category: category.value, description: description.value.trim() }, image);
+      form.reset(); announce('Evento publicado'); await paint();
+    } catch (error) {
+      console.error('publicar evento', error);
+      message.textContent = `No pudimos publicar el evento (${String(error?.message || 'sin detalle').slice(0, 120)}).`;
+    }
+    submit.disabled = false;
+  });
+  openDialog('event-dialog', `Eventos de ${profile.name}`, [el('h2', { text: `Eventos de ${profile.name}` }), list, el('h3', { text: 'Nuevo evento' }), form]);
+  paint();
+}
+
+function profileCard(profile) {
+  const published = profile.status === 'published';
+  const href = profile.kind === 'foro' ? routes.foro(profile.slug) : routes.artista(profile.slug);
+  const face = el('span', { className: 'hub-face' }, [avatar({ slug: profile.slug, name: profile.name || '?' })]);
+  if (profile.avatarPath) publicUrl(profile.avatarPath).then((url) => { if (url) face.replaceChildren(avatar({ slug: profile.slug, name: profile.name, photo: url, draft: { avatar: { ...profile.data?.avatar, image: url } } })); }).catch(() => {});
+  return el('article', { className: 'hub-card' }, [
+    face,
+    el('div', { className: 'hub-text' }, [el('span', { className: 'eyebrow', text: KIND_TITLE[profile.kind] }), el('h2', { text: profile.name || 'Sin nombre' }), el('p', { className: 'muted', text: published ? STATUS_LABELS.published : `${STATUS_LABELS[profile.status] || profile.status}. Podrás publicar eventos cuando se apruebe.` })]),
+    el('div', { className: 'hub-actions' }, [
+      published ? el('a', { className: 'button', href, text: 'Ver perfil' }) : null,
+      el('a', { className: 'button secondary', href: `${routes.perfil}?tipo=${profile.kind}&id=${profile.id}`, text: 'Editar' }),
+      published ? el('button', { type: 'button', className: 'button secondary', text: 'Eventos', onclick: () => eventsDialog(profile) }) : null,
+    ]),
+  ]);
+}
+
+export function renderProfileHub(profiles) {
+  const add = ['artista', 'foro'].filter((kind) => profiles.filter((p) => p.kind === kind).length < MAX_PER_KIND)
+    .map((kind) => el('a', { className: 'button ghost', href: `${routes.perfil}?tipo=${kind}`, text: kind === 'foro' ? 'Crear otro foro' : 'Crear otro perfil de artista' }));
+  return el('main', { id: 'contenido', className: 'app-page profile-hub-page' }, [el('div', { className: 'app-wrap' }, [
+    el('header', { className: 'app-head' }, [el('div', {}, [el('span', { className: 'eyebrow', text: 'Mi perfil' }), el('h1', { text: 'Tus perfiles' })])]),
+    el('div', { className: 'hub-list' }, profiles.map(profileCard)),
+    el('div', { className: 'hub-add' }, add),
+  ])]);
+}

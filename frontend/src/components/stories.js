@@ -7,7 +7,7 @@ import { readImage } from './profile-kit.js';
 import { loadStories, myStoryAccess, createStory, deleteStory } from '../services/stories.service.js';
 import { CAPTION_MAX } from '../services/stories-logic.js';
 
-function openDialog(className, label, children) {
+export function openDialog(className, label, children) {
   const dialog = el('dialog', { className: `story-dialog ${className}`, attrs: { 'aria-label': label } }, [
     el('button', { type: 'button', className: 'story-close', text: '×', attrs: { 'aria-label': 'Cerrar' }, onclick: () => dialog.close() }), ...children,
   ]);

@@ -16,6 +16,22 @@ export const emailOk = (v) => (!v || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) ? '
 export const phoneOk = (v) => (!v || (/^\+?[\d\s().-]{7,20}$/.test(v) && v.replace(/\D/g, '').length >= 7) ? '' : 'Escribe un teléfono válido (7 a 15 dígitos).');
 export const safeUrl = (v) => (v && urlOk(v) === '' ? v : '');
 
+// Quita el margen transparente de un PNG para que la figura se vea grande donde se muestre.
+function trimTransparent(canvas) {
+  const { width, height } = canvas;
+  const { data } = canvas.getContext('2d').getImageData(0, 0, width, height);
+  let left = width; let top = height; let right = -1; let bottom = -1;
+  for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
+    if (data[(y * width + x) * 4 + 3] <= 16) continue;
+    left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = y;
+  }
+  if (right < 0) return canvas; // totalmente transparente: se deja igual
+  const out = document.createElement('canvas');
+  out.width = right - left + 1; out.height = bottom - top + 1;
+  out.getContext('2d').drawImage(canvas, left, top, out.width, out.height, 0, 0, out.width, out.height);
+  return out;
+}
+
 // Reduce la imagen elegida para que quepa en el almacenamiento del navegador.
 // keepAlpha: con PNG/WebP/GIF exporta PNG para conservar la transparencia (JPEG pintaría de negro lo transparente).
 export function readImage(file, maxSide, square, keepAlpha = false) {
@@ -30,7 +46,7 @@ export function readImage(file, maxSide, square, keepAlpha = false) {
       const sx = square ? (img.width - side) / 2 : 0; const sy = square ? (img.height - side) / 2 : 0;
       canvas.getContext('2d').drawImage(img, sx, sy, square ? side : img.width, square ? side : img.height, 0, 0, canvas.width, canvas.height);
       const alpha = keepAlpha && /^image\/(png|webp|gif)$/.test(file.type);
-      URL.revokeObjectURL(url); resolve(alpha ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.84));
+      URL.revokeObjectURL(url); resolve(alpha ? trimTransparent(canvas).toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.84));
     };
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('No se pudo leer la imagen')); };
     img.src = url;

@@ -132,9 +132,9 @@ function renderVenues() { renderVenuesPage(venues); }
 function renderDetail(type) {
   const slug = window.location.pathname.split('/').filter(Boolean).at(-1);
   const item = type === 'event' ? (events.find((entry) => entry.slug === slug) || getEvent(slug)) : type === 'artist' ? getArtist(slug) : getVenue(slug);
-  if (!item && type !== 'event' && !remoteCatalogReady) {
+  if (!item && !remoteCatalogReady) {
     // Enlace directo a un artista o foro remoto: esperar a que cargue el catálogo antes de decidir 404.
-    pageFrame({ eyebrow: type === 'artist' ? 'Artista' : 'Foro', title: 'Cargando…', description: '', children: [] });
+    pageFrame({ eyebrow: { artist: 'Artista', venue: 'Foro', event: 'Evento' }[type], title: 'Cargando…', description: '', children: [] });
     void remoteCatalog.then(() => { if (window.location.pathname.endsWith(`/${slug}`)) renderCurrentRoute(); });
     return;
   }
@@ -576,7 +576,7 @@ const remoteVenuesLoad = loadRemoteSpaces().then((remoteSpaces) => {
 }).catch(() => {
   // Venue fixtures remain visible when API is unavailable.
 });
-const publishedLoad = loadPublishedProfiles().then((loaded) => { if (loaded) { artists = getArtists(); venues = getVenues(); } return loaded; });
+const publishedLoad = loadPublishedProfiles().then((loaded) => { if (loaded) { artists = getArtists(); venues = getVenues(); events = getEvents(); } return loaded; });
 const remoteCatalog = Promise.all([remoteArtistsLoad, remoteVenuesLoad, publishedLoad]).then(() => { remoteCatalogReady = true; });
 
 watchSessionFlag();

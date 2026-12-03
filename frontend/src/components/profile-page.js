@@ -9,6 +9,7 @@ import { defaultDraft, normalizeDraft, getDraft } from '../services/profile-draf
 import { renderKindPicker } from './profile-kind-picker.js';
 import { renderProfileEditor } from './profile-editor.js';
 import { renderVenueEditor } from './venue-editor.js';
+import { renderProfileHub } from './profile-hub.js';
 
 const KIND_LABEL = { artista: 'artista', foro: 'foro' };
 
@@ -26,6 +27,10 @@ export async function renderProfilePage(mount) {
   const query = new URLSearchParams(window.location.search);
   const kind = query.get('tipo');
   if (kind !== 'artista' && kind !== 'foro') {
+    let own;
+    try { own = (await Promise.all(['artista', 'foro'].map(async (k) => (await listMine(k)).map((item) => ({ ...item, kind: k }))))).flat(); }
+    catch { mount(errorPage('No pudimos cargar tus perfiles. Inténtalo más tarde.')); return; }
+    if (own.length) { mount(renderProfileHub(own)); return; }
     mount(renderKindPicker({ onPick: (picked) => { history.replaceState(null, '', `${routes.perfil}?tipo=${picked}`); renderProfilePage(mount); } }));
     return;
   }
