@@ -7,6 +7,7 @@ import { openDialog } from './stories.js';
 import { getCategories } from '../services/content.service.js';
 import { publicUrl } from '../services/profiles-remote.service.js';
 import { STATUS_LABELS, MAX_PER_KIND } from '../services/profiles-logic.js';
+import { suggestCategories } from '../services/search-logic.js';
 import { listProfileEvents, createEvent, deleteEvent } from '../services/events.service.js';
 
 const KIND_TITLE = { artista: 'Artista', foro: 'Foro cultural' };
@@ -24,7 +25,25 @@ export function eventsDialog(profile) {
   const price = input('ev-price', { type: 'text', maxLength: 60, placeholder: 'Entrada libre, $150…' });
   const category = el('select', { id: 'ev-category' }, getCategories().filter((c) => c.slug !== 'todos').map((c) => el('option', { value: c.slug, text: c.label })).concat(el('option', { value: '__otra', text: 'Otra (escríbela)…' })));
   const custom = input('ev-category-custom', { type: 'text', maxLength: 40, placeholder: 'Ej. Lucha libre, Cine de barrio', hidden: true });
-  category.addEventListener('change', () => { custom.hidden = category.value !== '__otra'; if (!custom.hidden) custom.focus(); });
+  const suggestions = el('div', { className: 'ev-quick', attrs: { 'aria-live': 'polite' } });
+  const labelOf = (slug) => getCategories().find((c) => c.slug === slug)?.label || '';
+  const pick = (label) => {
+    const known = getCategories().find((c) => c.slug !== 'todos' && c.label.toLowerCase() === label.toLowerCase());
+    category.value = known ? known.slug : '__otra';
+    custom.hidden = Boolean(known);
+    if (!known) custom.value = label;
+    refresh();
+  };
+  // Parecidas a la categoría elegida o escrita (fandango → huapango, sones huastecos…).
+  function refresh() {
+    const base = category.value === '__otra' ? custom.value : labelOf(category.value);
+    const current = (category.value === '__otra' ? custom.value : labelOf(category.value)).toLowerCase();
+    const list = suggestCategories(base).filter((label) => label.toLowerCase() !== current);
+    suggestions.replaceChildren(...(list.length ? [el('small', { className: 'muted', text: 'Parecidas:' }), ...list.map((label) => el('button', { type: 'button', className: 'pe-chip', text: label, onclick: () => pick(label) }))] : []));
+  }
+  category.addEventListener('change', () => { custom.hidden = category.value !== '__otra'; if (!custom.hidden) custom.focus(); refresh(); });
+  custom.addEventListener('input', refresh);
+  window.setTimeout(refresh, 0);
   const description = el('textarea', { id: 'ev-description', maxLength: 2000, rows: 3 });
   const file = input('ev-image', { type: 'file', accept: 'image/*' });
   const message = el('p', { className: 'form-error', attrs: { role: 'alert' } });
@@ -47,7 +66,7 @@ export function eventsDialog(profile) {
 
   const form = el('form', { className: 'pe-form ev-form', attrs: { novalidate: '' } }, [
     field('Título', title), field('Día', date), quick, field('Hora', time), kind === 'artista' ? field('Lugar', place) : null,
-    field('Precio', price), field('Categoría', category), custom, field('Descripción', description), field('Imagen (opcional)', file), message, submit,
+    field('Precio', price), field('Categoría', category), custom, suggestions, field('Descripción', description), field('Imagen (opcional)', file), message, submit,
   ]);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -62,7 +81,7 @@ export function eventsDialog(profile) {
     try {
       const image = file.files[0] ? await (await fetch(await readImage(file.files[0], 1280, false))).blob() : null;
       await createEvent(kind, profile.id, { title: title.value.trim(), starts_at: starts.toISOString(), place: place.value.trim(), price: price.value.trim(), category: categoryValue, description: description.value.trim() }, image);
-      form.reset(); custom.hidden = true; announce('Evento publicado'); await paint();
+      form.reset(); custom.hidden = true; refresh(); announce('Evento publicado'); await paint();
     } catch (error) {
       console.error('publicar evento', error);
       message.textContent = `No pudimos publicar el evento (${String(error?.message || 'sin detalle').slice(0, 120)}).`;

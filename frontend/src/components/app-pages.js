@@ -1,7 +1,7 @@
 // Pantallas con el lenguaje de los mockups: Artistas, Favoritos, Mapa y fichas (artista, espacio, evento).
 import { el, $, announce } from '../utils/dom.js';
 import { routes, withBase } from '../config/routes.js';
-import { normalizeText } from '../utils/normalize-text.js';
+import { matchesQuery, profileEventsText } from '../services/search-logic.js';
 import { icon } from './icons.js';
 import { favoriteButton, eventDateParts, eventArtKeys, eventImageUrl, venueImageUrl, asset, avatar } from './cards.js';
 import { getFavorites, isFavorite, toggleFavorite } from '../services/favorites.service.js';
@@ -79,15 +79,14 @@ export function venueRow(venue) {
 
 
 export function renderArtistsPage(artists, events) {
-  const state = { tab: 'conocer', q: '', discipline: '' };
+  const state = { q: '', discipline: '' };
   const list = el('div', { className: 'artist-list', attrs: { 'aria-live': 'polite' } });
   const count = el('span', { className: 'app-count' });
   const eventOf = (artist) => events.find((event) => event.id === artist.nextEventId);
   const disciplines = [...new Set(artists.map((artist) => artist.discipline))];
 
   const stories = storiesRow('artista', artists);
-  const tabs = [['conocer', 'Conocer más'], ['tribu', 'Mi tribu']].map(([key, label]) => { const button = el('button', { className: 'seg', type: 'button', text: label, attrs: { role: 'tab' } }); button.addEventListener('click', () => { state.tab = key; paint(); }); button.dataset.key = key; return button; });
-  const input = el('input', { type: 'search', name: 'q', placeholder: 'Busca por nombre o disciplina', attrs: { 'aria-label': 'Buscar artistas' } });
+  const input = el('input', { type: 'search', name: 'q', placeholder: 'Busca por nombre, disciplina o categoría (ej. fandango)', attrs: { 'aria-label': 'Buscar artistas' } });
   input.addEventListener('input', () => { state.q = input.value; paint(); });
   const pills = ['', ...disciplines].map((discipline) => { const pill = el('button', { className: 'filter-pill', type: 'button', text: discipline || 'Todas' }); pill.dataset.value = discipline; pill.addEventListener('click', () => { state.discipline = discipline; paint(); }); return pill; });
   const pillRow = el('div', { className: 'filter-pills', attrs: { role: 'group', 'aria-label': 'Disciplina' } }, pills);
@@ -97,20 +96,19 @@ export function renderArtistsPage(artists, events) {
 
   const row = (artist) => artistRow(artist, eventOf(artist));
   function paint() {
-    const query = normalizeText(state.q);
-    let items = artists.filter((artist) => !query || normalizeText(`${artist.name} ${artist.discipline} ${artist.tagline} ${artist.bio}`).includes(query));
+    const searching = Boolean(state.q.trim());
+    let items = artists.filter((artist) => !searching || matchesQuery(`${artist.name} ${artist.discipline} ${artist.tagline} ${artist.bio} ${profileEventsText(artist, events)}`, state.q));
     if (state.discipline) items = items.filter((artist) => artist.discipline === state.discipline);
-    if (state.tab === 'tribu') items = items.filter((artist) => isFavorite('artist', artist.id));
-    tabs.forEach((tab) => tab.setAttribute('aria-selected', String(tab.dataset.key === state.tab)));
+    if (!searching) items = items.filter((artist) => isFavorite('artist', artist.id));
     pills.forEach((pill) => pill.setAttribute('aria-pressed', String(pill.dataset.value === state.discipline)));
-    const empty = state.tab === 'tribu' && !state.q && !state.discipline
-      ? el('div', { className: 'empty-state' }, [el('h3', { text: 'Tu tribu está por empezar' }), el('p', { className: 'muted', text: 'Toca el corazón de un perfil en «Conocer más» para guardarlo aquí.' })])
-      : el('div', { className: 'empty-state' }, [el('h3', { text: 'No encontramos artistas' }), el('p', { className: 'muted', text: 'Prueba otra palabra o quita el filtro de disciplina.' })]);
+    count.textContent = searching ? `${items.length} resultado${items.length === 1 ? '' : 's'}` : `${items.length} que sigues`;
+    const empty = searching || state.discipline
+      ? el('div', { className: 'empty-state' }, [el('h3', { text: 'No encontramos artistas' }), el('p', { className: 'muted', text: 'Prueba otra palabra o quita el filtro de disciplina.' })])
+      : el('div', { className: 'empty-state' }, [el('h3', { text: 'Aún no sigues a ningún artista' }), el('p', { className: 'muted', text: 'Busca arriba por nombre o categoría, como fandango, y toca el corazón para seguir.' })]);
     list.replaceChildren(...(items.length ? items.map(row) : [empty]));
   }
-  list.addEventListener('click', (event) => { if (state.tab === 'tribu' && event.target.closest('.favorite-button')) window.setTimeout(paint, 0); });
-  count.textContent = `${artists.length} perfiles`;
-  wrap('artists-page', [pageHead('Personas y colectivos', 'Artistas', count), stories, el('div', { className: 'segmented', attrs: { role: 'tablist', 'aria-label': 'Vista de artistas' } }, tabs), el('div', { className: 'app-search' }, [icon('search', { size: 24 }), input, filterButton]), pillRow, list, demoNote('Perfiles demostrativos, sin cuentas ni seguimiento remoto.')]);
+  list.addEventListener('click', (event) => { if (!state.q.trim() && event.target.closest('.favorite-button')) window.setTimeout(paint, 0); });
+  wrap('artists-page', [pageHead('Personas y colectivos', 'Artistas', count), stories, el('div', { className: 'app-search' }, [icon('search', { size: 24 }), input, filterButton]), pillRow, list, demoNote('Perfiles demostrativos, sin cuentas ni seguimiento remoto.')]);
   paint();
 }
 
@@ -315,12 +313,22 @@ export function renderEventsPage({ items, zones, categories, state, navigate, ev
   wrap('events-page', [pageHead('Agenda local', 'Eventos', el('span', { className: 'app-count', text: `${items.length} evento${items.length === 1 ? '' : 's'}` })), form, list, items.some(isDemo) ? demoNote('Los registros de esta agenda son demostrativos y deben verificarse antes de publicar.') : null]);
 }
 
-export function renderVenuesPage(venues) {
+export function renderVenuesPage(venues, events = []) {
   const list = el('div', { className: 'venue-list', attrs: { 'aria-live': 'polite' } });
-  const input = el('input', { type: 'search', name: 'q', placeholder: 'Busca foros y espacios', attrs: { 'aria-label': 'Buscar foros y espacios' } });
-  const paint = () => { const query = normalizeText(input.value); const items = venues.filter((venue) => !query || normalizeText(`${venue.name} ${venue.zone} ${venue.description} ${(venue.categories || []).join(' ')}`).includes(query)); list.replaceChildren(...(items.length ? items.map(venueRow) : [el('div', { className: 'empty-state' }, [el('h3', { text: 'No encontramos espacios' }), el('p', { className: 'muted', text: 'Prueba con otra palabra.' })])])); };
+  const input = el('input', { type: 'search', name: 'q', placeholder: 'Busca foros por nombre, zona o categoría (ej. fandango)', attrs: { 'aria-label': 'Buscar foros y espacios' } });
+  const count = el('span', { className: 'app-count' });
+  const paint = () => {
+    const searching = Boolean(input.value.trim());
+    const items = venues.filter((venue) => searching ? matchesQuery(`${venue.name} ${venue.zone} ${venue.description} ${(venue.categories || []).join(' ')} ${profileEventsText(venue, events)}`, input.value) : isFavorite('venue', venue.id));
+    count.textContent = searching ? `${items.length} resultado${items.length === 1 ? '' : 's'}` : `${items.length} que sigues`;
+    const empty = searching
+      ? el('div', { className: 'empty-state' }, [el('h3', { text: 'No encontramos espacios' }), el('p', { className: 'muted', text: 'Prueba con otra palabra.' })])
+      : el('div', { className: 'empty-state' }, [el('h3', { text: 'Aún no sigues ningún foro' }), el('p', { className: 'muted', text: 'Busca arriba por nombre, zona o categoría, como fandango, y toca el corazón para seguir.' })]);
+    list.replaceChildren(...(items.length ? items.map(venueRow) : [empty]));
+  };
+  list.addEventListener('click', (event) => { if (!input.value.trim() && event.target.closest('.favorite-button')) window.setTimeout(paint, 0); });
   input.addEventListener('input', paint);
-  wrap('venues-page', [pageHead('Espacios culturales', 'Foros', el('span', { className: 'app-count', text: `${venues.length} espacios` })), storiesRow('foro', venues), el('div', { className: 'app-search' }, [icon('search', { size: 24 }), input, el('a', { className: 'filter-button', href: routes.mapa, attrs: { 'aria-label': 'Ver en el mapa' } }, [icon('map', { size: 22 })])]), list, demoNote('Directorio local con zonas generales y puntos conceptuales por verificar.')]);
+  wrap('venues-page', [pageHead('Espacios culturales', 'Foros', count), storiesRow('foro', venues), el('div', { className: 'app-search' }, [icon('search', { size: 24 }), input, el('a', { className: 'filter-button', href: routes.mapa, attrs: { 'aria-label': 'Ver en el mapa' } }, [icon('map', { size: 22 })])]), list, demoNote('Directorio local con zonas generales y puntos conceptuales por verificar.')]);
   paint();
 }
 

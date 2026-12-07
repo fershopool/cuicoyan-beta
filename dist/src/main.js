@@ -99,7 +99,7 @@ function renderHome() {
 
 function renderExplore() {
   const state = readUrlState();
-  renderExplorePage({ results: searchItems([...events, ...artists, ...venues], state), categories, state, navigate: (next) => goWithState(routes.explorar, next), eventCard, events });
+  renderExplorePage({ results: searchItems([...events, ...artists, ...venues], state, events), categories, state, navigate: (next) => goWithState(routes.explorar, next), eventCard, events });
 }
 
 function eventMatchesState(event, state) {
@@ -127,7 +127,7 @@ function renderEvents() {
   renderEventsPage({ items: events.filter((item) => eventMatchesState(item, state)), zones, categories, state, navigate: (next) => goWithState(routes.eventos, next), eventCard });
 }
 function renderArtists() { renderArtistsPage(artists, events); }
-function renderVenues() { renderVenuesPage(venues); }
+function renderVenues() { renderVenuesPage(venues, events); }
 
 function renderDetail(type) {
   const slug = window.location.pathname.split('/').filter(Boolean).at(-1);
