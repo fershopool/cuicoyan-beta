@@ -11,6 +11,7 @@ import { listMine } from '../services/profiles-remote.service.js';
 import { mapView, miniMap } from './map.js';
 import { profileHero, safeUrl } from './profile-kit.js';
 import { storiesRow } from './stories.js';
+import { eventsDialog } from './profile-hub.js';
 import { DAYS, SERVICES, ACCESS, VENUE_TYPES, SOCIALS } from '../services/profile-draft.service.js';
 
 const mount = (main) => { $('#app').replaceWith(main); return main; };
@@ -214,7 +215,7 @@ export function renderArtistProfile(artist, { events }) {
   if (custom && !isDemo(artist)) hero.append(favoriteButton('artist', artist.id, artist.name));
   const bio = el('section', { className: 'profile-block' }, [sectionTitle('flower', 'Biografía'), el('p', { className: 'profile-bio', text: (custom?.longBio) || artist.longBio || artist.bio })]);
   const dates = el('section', { className: 'profile-block' }, [sectionTitle('calendar', 'Próximas fechas', seeAll(routes.eventos)), next.length ? el('div', { className: 'event-rows' }, next.map(eventRow)) : el('p', { className: 'muted', text: 'Aún no hay fechas confirmadas.' })]);
-  wrap('profile-page', [backLink('Regresar', routes.artistas), hero, custom?.sections.bio === false ? null : bio, custom?.sections.dates === false ? null : dates, isDemo(artist) ? demoNote('Perfil demostrativo: no se muestran contacto, redes ni métricas hasta contar con autorización.') : null, editButton('artista', artist)]);
+  wrap('profile-page', [backLink('Regresar', routes.artistas), hero, editButton('artista', artist), custom?.sections.bio === false ? null : bio, custom?.sections.dates === false ? null : dates, isDemo(artist) ? demoNote('Perfil demostrativo: no se muestran contacto, redes ni métricas hasta contar con autorización.') : null]);
 }
 
 // «Editar perfil» aparece solo en un perfil propio (los de demostración no son de nadie).
@@ -223,7 +224,11 @@ function editButton(kind, record) {
   if (record.source !== 'comunidad') return slot;
   listMine(kind).then((mine) => {
     const own = mine.find((profile) => `sb-${profile.id}` === record.id);
-    if (own) slot.append(el('a', { className: 'button secondary', href: `${routes.perfil}?tipo=${kind}&id=${own.id}`, text: 'Editar perfil' }));
+    if (!own) return;
+    // Barra tipo red social: publicar un evento sin salir de tu perfil.
+    const compose = own.status === 'published' ? el('button', { type: 'button', className: 'owner-compose', text: `¿Qué evento publicas, ${own.name || 'tu perfil'}?`, onclick: () => eventsDialog({ ...own, kind }) }) : null;
+    slot.className = 'owner-bar';
+    slot.append(compose, el('a', { className: 'button secondary', href: `${routes.perfil}?tipo=${kind}&id=${own.id}`, text: 'Editar perfil' }));
   }).catch(() => { /* sin sesión o sin red: no se muestra */ });
   return slot;
 }
@@ -267,7 +272,7 @@ export function renderVenueProfile(venue, { events }) {
   const box = card.querySelector('.venue-minimap');
   if (box && venue.mapVisible !== false) miniMap(box, venue);
   const gallery = d?.gallery.length ? el('section', { className: 'profile-block' }, [sectionTitle('image', 'Galería'), el('div', { className: 'venue-gallery' }, d.gallery.map((src, index) => el('img', { src, alt: `Foto ${index + 1} de ${venue.name}`, loading: 'lazy', decoding: 'async' })))]) : null;
-  wrap('venue-page', [el('div', { className: 'detail-back' }, [el('a', { className: 'back-circle', href: routes.foros, attrs: { 'aria-label': 'Volver a foros' } }, [icon('back', { size: 24 })]), el('span', { text: 'Detalle del espacio' })]), hero, show('about') ? el('section', { className: 'profile-block' }, [sectionTitle('flower', 'Sobre el espacio'), el('p', { className: 'profile-bio', text: d?.longBio || venue.description })]) : null, show('info') ? card : null, show('gallery') ? gallery : null, show('dates') ? el('section', { className: 'profile-block' }, [sectionTitle('flower', 'Próximas fechas', seeAll(routes.eventos)), at.length ? el('div', { className: 'event-rows' }, at.map(eventRow)) : el('p', { className: 'muted', text: 'Aún no hay fechas confirmadas.' })]) : null, isDemo(venue) ? demoNote('Espacio demostrativo: horarios, contacto y accesibilidad requieren una fuente aprobada.') : null, editButton('foro', venue)]);
+  wrap('venue-page', [el('div', { className: 'detail-back' }, [el('a', { className: 'back-circle', href: routes.foros, attrs: { 'aria-label': 'Volver a foros' } }, [icon('back', { size: 24 })]), el('span', { text: 'Detalle del espacio' })]), hero, editButton('foro', venue), show('about') ? el('section', { className: 'profile-block' }, [sectionTitle('flower', 'Sobre el espacio'), el('p', { className: 'profile-bio', text: d?.longBio || venue.description })]) : null, show('info') ? card : null, show('gallery') ? gallery : null, show('dates') ? el('section', { className: 'profile-block' }, [sectionTitle('flower', 'Próximas fechas', seeAll(routes.eventos)), at.length ? el('div', { className: 'event-rows' }, at.map(eventRow)) : el('p', { className: 'muted', text: 'Aún no hay fechas confirmadas.' })]) : null, isDemo(venue) ? demoNote('Espacio demostrativo: horarios, contacto y accesibilidad requieren una fuente aprobada.') : null]);
 }
 
 export function renderEventDetail(item, { artists }) {

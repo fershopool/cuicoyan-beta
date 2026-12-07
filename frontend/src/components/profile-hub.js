@@ -12,14 +12,19 @@ import { listProfileEvents, createEvent, deleteEvent } from '../services/events.
 const KIND_TITLE = { artista: 'Artista', foro: 'Foro cultural' };
 const when = (value) => new Date(value).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
 
-function eventsDialog(profile) {
+export function eventsDialog(profile) {
   const { kind } = profile;
   const input = (id, props) => el('input', { id, ...props });
   const title = input('ev-title', { type: 'text', maxLength: 160 });
-  const date = input('ev-date', { type: 'datetime-local' });
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const date = input('ev-date', { type: 'date', min: iso(new Date()) });
+  const time = el('select', { id: 'ev-time' }, Array.from({ length: 36 }, (_, i) => { const m = 360 + i * 30; const v = `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${m % 60 ? '30' : '00'}`; return el('option', { value: v, text: v, selected: v === '19:00' }); }));
+  const quick = el('div', { className: 'ev-quick' }, [['Hoy', 0], ['Mañana', 1], ['Este sábado', (6 - new Date().getDay() + 7) % 7 || 7]].map(([label, days]) => el('button', { type: 'button', className: 'pe-chip', text: label, onclick: () => { const d = new Date(); d.setDate(d.getDate() + days); date.value = iso(d); } })));
   const place = input('ev-place', { type: 'text', maxLength: 160, placeholder: 'Nombre del lugar y colonia' });
   const price = input('ev-price', { type: 'text', maxLength: 60, placeholder: 'Entrada libre, $150…' });
-  const category = el('select', { id: 'ev-category' }, getCategories().filter((c) => c.slug !== 'todos').map((c) => el('option', { value: c.slug, text: c.label })));
+  const category = el('select', { id: 'ev-category' }, getCategories().filter((c) => c.slug !== 'todos').map((c) => el('option', { value: c.slug, text: c.label })).concat(el('option', { value: '__otra', text: 'Otra (escríbela)…' })));
+  const custom = input('ev-category-custom', { type: 'text', maxLength: 40, placeholder: 'Ej. Lucha libre, Cine de barrio', hidden: true });
+  category.addEventListener('change', () => { custom.hidden = category.value !== '__otra'; if (!custom.hidden) custom.focus(); });
   const description = el('textarea', { id: 'ev-description', maxLength: 2000, rows: 3 });
   const file = input('ev-image', { type: 'file', accept: 'image/*' });
   const message = el('p', { className: 'form-error', attrs: { role: 'alert' } });
@@ -40,22 +45,24 @@ function eventsDialog(profile) {
     } catch (error) { console.error('eventos', error); list.replaceChildren(el('li', { className: 'form-error', text: 'No pudimos cargar tus eventos.' })); }
   };
 
-  const form = el('form', { className: 'pe-form', attrs: { novalidate: '' } }, [
-    field('Título', title), field('Fecha y hora', date), kind === 'artista' ? field('Lugar', place) : null,
-    field('Precio', price), field('Categoría', category), field('Descripción', description), field('Imagen (opcional)', file), message, submit,
+  const form = el('form', { className: 'pe-form ev-form', attrs: { novalidate: '' } }, [
+    field('Título', title), field('Día', date), quick, field('Hora', time), kind === 'artista' ? field('Lugar', place) : null,
+    field('Precio', price), field('Categoría', category), custom, field('Descripción', description), field('Imagen (opcional)', file), message, submit,
   ]);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     message.textContent = '';
     if (title.value.trim().length < 3) { message.textContent = 'Escribe un título de al menos 3 letras.'; title.focus(); return; }
-    const starts = new Date(date.value);
+    const starts = new Date(`${date.value}T${time.value}`);
     if (!date.value || Number.isNaN(starts.getTime()) || starts < new Date()) { message.textContent = 'Elige una fecha y hora futuras.'; date.focus(); return; }
     if (kind === 'artista' && !place.value.trim()) { message.textContent = 'Escribe dónde será.'; place.focus(); return; }
+    const categoryValue = category.value === '__otra' ? custom.value.trim() : category.value;
+    if (!categoryValue) { message.textContent = 'Escribe la categoría.'; custom.focus(); return; }
     submit.disabled = true;
     try {
       const image = file.files[0] ? await (await fetch(await readImage(file.files[0], 1280, false))).blob() : null;
-      await createEvent(kind, profile.id, { title: title.value.trim(), starts_at: starts.toISOString(), place: place.value.trim(), price: price.value.trim(), category: category.value, description: description.value.trim() }, image);
-      form.reset(); announce('Evento publicado'); await paint();
+      await createEvent(kind, profile.id, { title: title.value.trim(), starts_at: starts.toISOString(), place: place.value.trim(), price: price.value.trim(), category: categoryValue, description: description.value.trim() }, image);
+      form.reset(); custom.hidden = true; announce('Evento publicado'); await paint();
     } catch (error) {
       console.error('publicar evento', error);
       message.textContent = `No pudimos publicar el evento (${String(error?.message || 'sin detalle').slice(0, 120)}).`;

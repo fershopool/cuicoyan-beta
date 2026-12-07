@@ -693,3 +693,11 @@ a:hover img.avatar-full, button:hover img.avatar-full, article:hover img.avatar-
 .event-dialog { width: min(560px, calc(100vw - 32px)); overflow-y: auto; }
 .event-own-list { display: grid; gap: .5rem; margin: .6rem 0 1.2rem; padding: 0; list-style: none; }
 .event-own-list li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
+
+/* Barra del dueño en su perfil: publicar evento sin salir de la ficha. */
+.owner-bar { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: 1rem 0; }
+.owner-compose { flex: 1 1 16rem; text-align: left; padding: .8rem 1.1rem; border-radius: 999px; border: 1px solid rgba(0,0,0,.15); background: #fff; color: #6b6470; font: inherit; cursor: pointer; }
+.owner-compose:hover { background: #faf5fb; }
+.ev-form { grid-template-columns: 1fr !important; gap: .9rem; }
+.ev-quick { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: -.4rem; }
+.ev-form textarea { min-height: 6rem; }
