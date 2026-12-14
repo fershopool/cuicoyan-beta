@@ -3,9 +3,11 @@ import { cleanText, safeMediaPath } from './published-logic.js';
 
 export function eventFromRow(row, { artists = [], venues = [], mediaUrl = () => '', dateLabel }) {
   const artist = row?.artist_id ? artists.find((item) => item.id === `sb-${row.artist_id}`) : null;
-  const venue = row?.venue_id ? venues.find((item) => item.id === `sb-${row.venue_id}`) : null;
+  const credits = Array.isArray(row?.event_credits) ? row.event_credits.filter((c) => c.accepted === true) : [];
+  const venueId = row?.venue_id || credits.find((c) => c.venue_id)?.venue_id;
+  const venue = venueId ? venues.find((item) => item.id === `sb-${venueId}`) : null;
   const title = cleanText(row?.title, 160);
-  if (!(artist || venue) || !title || Number.isNaN(Date.parse(row.starts_at))) return null;
+  if (!(row?.artist_id ? artist : row?.venue_id && venue) || !title || Number.isNaN(Date.parse(row.starts_at))) return null;
   const category = cleanText(row.category, 40);
   const path = safeMediaPath(row.image_path);
   return {
@@ -19,7 +21,9 @@ export function eventFromRow(row, { artists = [], venues = [], mediaUrl = () => 
     venueName: venue?.name || cleanText(row.place, 160) || 'Sede por confirmar',
     venueZone: venue?.zone || 'CDMX',
     venueAddress: venue?.address || '',
-    artistIds: artist ? [artist.id] : [],
+    artistIds: [...new Set([artist?.id, ...credits.map((c) => artists.find((a) => a.id === `sb-${c.artist_id}`)?.id)].filter(Boolean))],
+    cancelled: row.cancelled === true,
+    changedAt: row.changed_at || '',
     categorySlugs: category ? [category] : [],
     intentions: [],
     audience: 'Todo público',

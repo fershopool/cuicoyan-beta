@@ -1,4 +1,6 @@
+import { plansSection } from './event-participation.js';
 // Página /cuenta/: nombre visible (public.profiles) y favoritos. Sin configuración muestra solo lo local.
+import { socialAccountPanel, moderationPanel } from './social-account.js';
 import { el, announce } from '../utils/dom.js';
 import { routes, withBase } from '../config/routes.js';
 import { icon } from './icons.js';
@@ -38,7 +40,7 @@ async function paint(body) {
   }
   const profile = await fetchProfile(session.user.id).catch(() => null);
   const admin = await isAdmin(); // sin admin no existe la sección y no se consulta la lista
-  body.replaceChildren(page([profileForm(session, profile), profilesSection(), ...(admin ? [reviewSection()] : []), favoritesSection({ configured: true, signedIn: true })]));
+  body.replaceChildren(page([profileForm(session, profile), plansSection(session.user.id), profilesSection(), socialAccountPanel(), ...(admin ? [reviewSection(), moderationPanel()] : []), favoritesSection({ configured: true, signedIn: true })]));
 }
 
 function signIn() {

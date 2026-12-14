@@ -44,7 +44,7 @@ export async function renderProfilePage(mount) {
 
 function loginPage() {
   const body = isConfigured()
-    ? [el('p', { className: 'muted', text: 'Inicia sesión con Google para crear tu perfil' }), el('button', { className: 'button', type: 'button', text: 'Iniciar sesión con Google', onclick: signIn })]
+    ? [el('p', { className: 'muted', text: 'Usamos tu cuenta de Google para iniciar sesión. Tu correo de cuenta no es el contacto público de tu ficha.' }), el('p', {}, [el('a', { href: routes.privacidad, text: 'Consulta el aviso de privacidad' })]), el('button', { className: 'button', type: 'button', text: 'Iniciar sesión con Google', onclick: signIn })]
     : [el('p', { className: 'notice', text: 'El inicio de sesión no está disponible en esta versión.' })];
   return page([el('span', { className: 'eyebrow', text: 'Mi perfil' }), el('h1', { text: 'Crea tu perfil' }), ...body]);
 }
