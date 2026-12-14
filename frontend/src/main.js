@@ -1,5 +1,6 @@
 import { el, $, announce } from './utils/dom.js';
 import { routeForPath, detailSlug, routes, withBase } from './config/routes.js';
+import { CARTELERA_CDMX, carteleraEventUrl } from './services/official-calendar.js';
 import { matchesCityDate } from './utils/cdmx-calendar.js';
 import { readUrlState, goWithState } from './utils/url-state.js';
 import { getEvents, getArtists, getVenues, getCategories, getEvent, getArtist, getVenue, getVenueById, getCalls, getHelp, loadRemoteEvents, loadRemoteEvent, loadRemoteSpaces, loadRemoteArtists, loadPublishedProfiles } from './services/content.service.js';
@@ -119,8 +120,14 @@ function eventMatchesState(event, state) {
 
 function renderEvents() {
   const state = { date: 'all', zone: '', categoria: '', ...readUrlState() };
-  const zones = [...new Set([...venues.map((venue) => venue.zone), ...events.map((event) => event.venueZone)].filter(Boolean))];
-  renderEventsPage({ items: events.filter((item) => eventMatchesState(item, state)), zones, categories, state, navigate: (next) => goWithState(routes.eventos, next), eventCard });
+  const isCartelera = new URLSearchParams(window.location.search).get('fuente') === CARTELERA_CDMX;
+  const listing = isCartelera ? events.filter(carteleraEventUrl) : events;
+  const zones = [...new Set([...(isCartelera ? [] : venues.map((venue) => venue.zone)), ...listing.map((event) => event.venueZone)].filter(Boolean))];
+  renderEventsPage({
+    items: listing.filter((item) => eventMatchesState(item, state)), zones, categories, state, eventCard,
+    isCartelera, sourceCount: listing.length,
+    navigate: (next) => goWithState(routes.eventos, { ...next, fuente: isCartelera ? CARTELERA_CDMX : '' }),
+  });
 }
 function renderArtists() { renderArtistsPage(artists, events); }
 function renderVenues() { renderVenuesPage(venues, events); }

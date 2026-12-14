@@ -10,7 +10,7 @@ export function withBase(path) {
 
 export const routes = {
   comunidad: withBase('/comunidad/'), publicacion: (id) => `${withBase('/comunidad/')}?publicacion=${encodeURIComponent(id)}`,
-  home: withBase('/'), explorar: withBase('/explorar/'), eventos: withBase('/eventos/'), artistas: withBase('/artistas/'), foros: withBase('/foros/'), mapa: withBase('/mapa/'),
+  carteleraCdmx: `${withBase('/eventos/')}?fuente=cartelera-cdmx`, home: withBase('/'), explorar: withBase('/explorar/'), eventos: withBase('/eventos/'), artistas: withBase('/artistas/'), foros: withBase('/foros/'), mapa: withBase('/mapa/'),
   favoritos: withBase('/favoritos/'), onboarding: withBase('/onboarding/intereses/'), creadores: withBase('/para-creadores/'), unete: withBase('/unete/'),
   convocatorias: withBase('/convocatorias/'), sobre: withBase('/sobre-cuicoyan/'), ayuda: withBase('/ayuda/'), accesibilidad: withBase('/accesibilidad/'),
   privacidad: withBase('/privacidad/'), terminos: withBase('/terminos/'), invitacion: withBase('/invitacion/'), admin: withBase('/admin/'), perfil: withBase('/perfil/'), cuenta: withBase('/cuenta/'), evento: (slug) => /^evento-/i.test(slug) && eventUuid.test(slug.slice(7)) ? withBase('/eventos/') + '?evento=' + slug.slice(7) : officialEventSlug.test(slug) ? withBase('/eventos/') + '?evento=' + slug : withBase(`/eventos/${slug}/`), artista: (slug) => withBase(`/artistas/${slug}/`), foro: (slug) => officialVenueSlug.test(slug) ? withBase('/foros/') + '?foro=' + slug : withBase(`/foros/${slug}/`),

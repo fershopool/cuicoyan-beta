@@ -1,10 +1,10 @@
-import { OFFICIAL_SOURCE } from '../services/official-calendar.js';
+import { OFFICIAL_SOURCE, CARTELERA_CDMX_URL } from '../services/official-calendar.js';
 // Pantallas con el lenguaje de los mockups: Artistas, Favoritos, Mapa y fichas (artista, espacio, evento).
 import { el, $, announce } from '../utils/dom.js';
 import { routes, withBase } from '../config/routes.js';
 import { matchesQuery, profileEventsText } from '../services/search-logic.js';
 import { icon } from './icons.js';
-import { favoriteButton, eventDateParts, eventArtKeys, eventImageUrl, venueImageUrl, asset, avatar } from './cards.js';
+import { carteleraBadge, favoriteButton, eventDateParts, eventArtKeys, eventImageUrl, venueImageUrl, asset, avatar } from './cards.js';
 import { getFavorites, isFavorite, toggleFavorite } from '../services/favorites.service.js';
 import { isConfigured, getSession, signInWithGoogle } from '../services/supabase.service.js';
 import { getCategories, getVenueById, getArtistById } from '../services/content.service.js';
@@ -48,6 +48,7 @@ export function eventRow(event) {
       el('p', { className: 'event-row-date' }, [el('strong', { text: date }), time ? el('span', { text: time }) : null]),
       el('h3', {}, [el('a', { href: routes.evento(event.slug), text: event.title })]),
       el('p', { className: 'event-row-venue' }, [icon('pin', { size: 18 }), event.venueName || venue?.name || 'Sede por confirmar']),
+      carteleraBadge(event),
       el('div', { className: 'row-foot' }, [el('div', { className: 'ev-tags' }, (event.categorySlugs || []).map((slug) => el('span', { className: 'ev-tag', dataset: { cat: slug }, text: labels[slug] || slug }))), el('strong', { className: 'row-price', text: event.priceLabel })]),
     ]),
     favoriteButton('event', event.id, event.title),
@@ -303,13 +304,14 @@ export function renderEventDetail(item, { artists }) {
     ['clock', 'Entrada', item.priceLabel], item.audience ? ['users', 'Público', item.audience] : null,
   ].filter(Boolean);
   const hero = el('section', { className: `detail-hero${pictures.length ? '' : ' no-photo'}` }, [el('div', { className: 'detail-hero-art', attrs: { 'aria-hidden': 'true' } }, pictures), el('div', { className: 'detail-hero-copy' }, [el('span', { className: 'eyebrow', text: item.cancelled ? 'Evento cancelado' : official ? (item.past ? 'Fecha pasada · Fuente oficial' : 'Agenda externa · Fuente oficial') : item.isDemo === false ? 'Evento publicado' : 'Evento demostrativo' }), el('h1', { text: item.title }), el('p', { text: item.description })])]);
+  const sourceBadge = carteleraBadge(item);
   const original = safeUrl(item.sourceUrl);
   const attribution = official && original ? el('section', { className: 'profile-block' }, [
     el('h2', { text: 'Fuente oficial del evento' }),
     el('p', { text: 'Cuicoyan enlaza la información del organizador. No organiza el evento ni vende entradas. Los horarios pueden cambiar.' }),
     el('p', { className: 'muted', text: 'Fuente: ' + item.sourceCredit + ' · Consulta: ' + item.sourceReviewedOn }),
     item.needsReview ? el('p', { className: 'notice', text: 'El anuncio necesita una nueva revisión. Confirma la vigencia en la fuente oficial.' }) : null,
-    el('a', { className: 'button', href: original, text: 'Ver anuncio oficial', attrs: { rel: 'noopener noreferrer' } }),
+    el('a', { className: 'button', href: original, text: sourceBadge ? 'Ver ficha original en Cartelera CDMX' : 'Ver anuncio oficial', attrs: { rel: 'noopener noreferrer' } }),
   ]) : item.source === 'comunidad'
     ? el('p', { className: 'muted' }, ['Publicado por la comunidad de Cuicoyan. Confirma cualquier cambio con el organizador.', item.officialReference ? ' ' : null,
       item.officialReference ? el('a', { href: item.officialReference.sourceUrl, text: 'Referencia oficial: ' + item.officialReference.sourceCredit, attrs: { rel: 'noopener noreferrer' } }) : null])
@@ -317,6 +319,7 @@ export function renderEventDetail(item, { artists }) {
       ? el('p', { className: 'muted' }, ['Fuente: ', el('a', { href: original, text: item.sourceCredit, attrs: { rel: 'noopener noreferrer' } })])
       : null;
   wrap('event-page', [backLink('Regresar', routes.eventos), hero,
+    sourceBadge,
     attribution,
     item.source === 'comunidad' ? eventParticipation(item) : null,
     venue?.id && venue?.slug ? el('a', { className: 'button secondary', href: routes.foro(venue.slug), text: 'Ver foro: ' + venue.name }) : null,
@@ -331,19 +334,39 @@ export function renderEventDetail(item, { artists }) {
 const searchField = (name, value, placeholder, label) => el('label', { className: 'app-search' }, [icon('search', { size: 24 }), el('span', { className: 'sr-only', text: label || placeholder }), el('input', { type: 'search', name, value: value || '', placeholder, autocomplete: 'off' })]);
 const selectField = (name, label, options, current) => el('label', { className: 'select-pill' }, [el('span', { className: 'sr-only', text: label }), el('select', { name }, options.map(([value, text]) => el('option', { value, text, selected: value === current })))]);
 
-export function renderEventsPage({ items, zones, categories, state, navigate, eventCard }) {
+export function renderEventsPage({ items, zones, categories, state, navigate, eventCard, isCartelera, sourceCount }) {
+  const sourceProfile = el('section', { className: 'profile-block cartelera-profile', attrs: { 'aria-label': 'Sobre esta fuente' } }, [
+    el('div', { className: 'cartelera-avatar', attrs: { 'aria-hidden': 'true' } }, [icon('calendar', { size: 28 })]),
+    el('div', {}, [
+      el('span', { className: 'eyebrow', text: 'Perfil de fuente · administrado por Cuicoyan' }),
+      el('p', { text: 'Selección de eventos cuya ficha original está en Cartelera CDMX. No es una cuenta del Gobierno de la Ciudad de México ni implica afiliación con él.' }),
+      el('a', { className: 'button secondary', href: CARTELERA_CDMX_URL, text: 'Ir a la Cartelera CDMX oficial', attrs: { rel: 'noopener noreferrer' } }),
+    ]),
+  ]);
   const form = el('form', { className: 'filter-bar', attrs: { role: 'search', 'aria-label': 'Filtros de eventos' } }, [
     searchField('q', state.q, 'Buscar eventos'),
     selectField('date', 'Fecha', [['all', 'Cualquier fecha'], ['today', 'Hoy'], ['weekend', 'Este fin de semana'], ['month', 'Este mes']], state.date),
     selectField('zone', 'Zona', [['', 'Todas las zonas'], ...zones.map((zone) => [zone, zone])], state.zone),
     selectField('categoria', 'Categoría', [['', 'Todas las categorías'], ...categories.slice(1).map((category) => [category.slug, category.label])], state.categoria),
     el('button', { className: 'button', type: 'submit', text: 'Aplicar filtros' }),
-    el('a', { className: 'button secondary', href: routes.eventos, text: 'Limpiar' }),
+    el('a', { className: 'button secondary', href: isCartelera ? routes.carteleraCdmx : routes.eventos, text: 'Limpiar' }),
   ]);
   form.addEventListener('submit', (event) => { event.preventDefault(); navigate(Object.fromEntries(new FormData(form))); });
   form.querySelectorAll('select').forEach((select) => select.addEventListener('change', () => form.requestSubmit()));
-  const list = el('div', { className: 'ev-list' }, items.length ? items.map(eventCard) : [el('div', { className: 'empty-state' }, [el('h3', { text: 'No encontramos eventos' }), el('p', { className: 'muted', text: 'Prueba otra combinación de filtros.' })])]);
-  wrap('events-page', [pageHead('Agenda local', 'Eventos', el('span', { className: 'app-count', text: `${items.length} evento${items.length === 1 ? '' : 's'}` })), form, list, items.some(isDemo) ? demoNote('Los registros de esta agenda son demostrativos y deben verificarse antes de publicar.') : null]);
+  const waiting = isCartelera && !sourceCount;
+  const list = el('div', { className: 'ev-list' }, items.length ? items.map(eventCard) : [el('div', { className: 'empty-state' }, [
+    el('h3', { text: waiting ? 'Aún no hay próximas fechas verificadas aquí' : 'No encontramos eventos' }),
+    el('p', { className: 'muted', text: waiting ? 'Mientras tanto, consulta la programación en la web original.' : 'Prueba otra combinación de filtros.' }),
+  ])]);
+  const sourceNav = el('nav', { className: 'cartelera-nav', attrs: { 'aria-label': 'Agendas de eventos' } }, [
+    el('a', { href: routes.eventos, className: 'button secondary', text: 'Todos los eventos', attrs: isCartelera ? {} : { 'aria-current': 'page' } }),
+    el('a', { href: routes.carteleraCdmx, className: 'button secondary', text: 'Cartelera CDMX', attrs: isCartelera ? { 'aria-current': 'page' } : {} }),
+  ]);
+  wrap('events-page', [
+    pageHead(isCartelera ? 'Agenda externa' : 'Agenda local', isCartelera ? 'Cartelera CDMX' : 'Eventos', el('span', { className: 'app-count', text: `${items.length} evento${items.length === 1 ? '' : 's'}` })),
+    sourceNav, isCartelera ? sourceProfile : null, waiting ? null : form, list,
+    items.some(isDemo) ? demoNote('Los registros de esta agenda son demostrativos y deben verificarse antes de publicar.') : null,
+  ]);
 }
 
 export function renderVenuesPage(venues, events = []) {

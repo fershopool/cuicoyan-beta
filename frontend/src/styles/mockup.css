@@ -721,3 +721,22 @@ a:hover img.avatar-full, button:hover img.avatar-full, article:hover img.avatar-
 .dock-link[data-tone="cuenta"] { position: relative; }
 .dock-link[data-tone="cuenta"] .account-notice-count { position: absolute; top: -.15rem; right: 0; }
 #mis-planes { scroll-margin-top: calc(var(--header-height, 5rem) + 1rem); }
+
+/* Fuente editorial externa: etiqueta de procedencia, no sello de cuenta. */
+.cartelera-badge {
+  display: inline-flex; align-items: center; gap: .35rem; align-self: flex-start;
+  width: fit-content; max-width: 100%; padding: .25rem .55rem; border-radius: 999px;
+  background: #e5f7ec; color: #145332; font-size: .78rem; font-weight: 750; line-height: 1.2;
+}
+.cartelera-badge svg { flex: 0 0 auto; }
+.cartelera-badge:hover { text-decoration: underline; }
+.cartelera-badge:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.cartelera-nav { display: flex; flex-wrap: wrap; gap: .5rem; margin: .6rem 0 1rem; }
+.cartelera-nav [aria-current="page"] { text-decoration: underline; text-underline-offset: .2em; }
+.cartelera-profile { display: flex; align-items: flex-start; gap: .9rem; margin-bottom: 1rem; }
+.cartelera-profile p { margin: .45rem 0 .7rem; }
+.cartelera-avatar {
+  display: grid; place-items: center; width: 3rem; height: 3rem; flex: 0 0 3rem;
+  border-radius: .9rem; background: #e5f7ec; color: #145332;
+}
+.ev-card .cartelera-badge { position: relative; z-index: 2; }

@@ -1,4 +1,4 @@
-import { OFFICIAL_SOURCE } from '../services/official-calendar.js';
+import { OFFICIAL_SOURCE, carteleraEventUrl } from '../services/official-calendar.js';
 import { el, announce } from '../utils/dom.js';
 import { routes, withBase } from '../config/routes.js';
 import { getVenueById } from '../services/content.service.js';
@@ -71,6 +71,14 @@ function eventArt(event) {
   return url ? [el('img', { className: 'ev-img', src: url, alt: '', loading: 'lazy', decoding: 'async' })] : [];
 }
 
+export function carteleraBadge(event) {
+  if (!carteleraEventUrl(event)) return null;
+  return el('a', { className: 'cartelera-badge', href: routes.carteleraCdmx }, [
+    icon('check', { size: 16, strokeWidth: 3 }),
+    el('span', { text: 'En Cartelera CDMX' }),
+  ]);
+}
+
 export function eventCard(event) {
   const venue = getVenueById(event.venueId);
   const venueName = event.venueName || venue?.name || 'Sede por confirmar';
@@ -84,7 +92,7 @@ export function eventCard(event) {
     el('p', { className: 'ev-desc', text: description }),
     el('p', { className: 'ev-venue' }, [icon('pin', { size: 20 }), el('span', { text: venueName })]),
     el('div', { className: 'ev-tags' }, (event.categorySlugs || []).map((slug) => el('span', { className: 'ev-tag', dataset: { cat: slug }, text: labels[slug] || slug }))),
-    el('small', { className: 'ev-audience', text: event.source === OFFICIAL_SOURCE ? 'Fuente oficial · ficha de Cuicoyan' : event.audience }),
+    carteleraBadge(event) || el('small', { className: 'ev-audience', text: event.source === OFFICIAL_SOURCE ? 'Fuente oficial · ficha de Cuicoyan' : event.audience }),
     el('strong', { className: 'ev-price', text: event.priceLabel }),
     favoriteButton('event', event.id, event.title),
     event.isDemo === false ? null : el('span', { className: 'sr-only', text: 'Evento demostrativo' }),

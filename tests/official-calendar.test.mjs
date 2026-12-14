@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import catalogue from '../frontend/src/data/official-calendar.json' with { type: 'json' };
-import { validateOfficialCalendar, calendarPresentation, officialSourceUrl, mergeCalendarListings } from '../frontend/src/services/official-calendar.js';
+import { validateOfficialCalendar, calendarPresentation, officialSourceUrl, mergeCalendarListings, carteleraEventUrl } from '../frontend/src/services/official-calendar.js';
 import { routes, routeForPath, detailSlug } from '../frontend/src/config/routes.js';
 import { searchItems } from '../frontend/src/services/search.service.js';
 import { extractCandidates } from '../scripts/agenda-oficial.mjs';
 
 const now = new Date('2026-12-15T03:00Z'); // Todavía es 14 en CDMX.
-test('published catalogue confirms six reviewed CDMX occurrences and three exact venues', () => {
+test('published catalogue confirms eight reviewed CDMX occurrences and three exact venues', () => {
   assert.deepEqual(validateOfficialCalendar(catalogue), []);
   const agenda = calendarPresentation(catalogue, [], now);
-  assert.equal(agenda.active.length, 6);
+  assert.equal(agenda.active.length, 8);
   assert.equal(agenda.venues.length, 3);
   const posadas = agenda.active.filter((event) => event.venueId === 'guia-complejo-los-pinos');
   assert.equal(posadas.length, 3);
@@ -55,7 +55,7 @@ test('only exact venue ownership mappings and near-identical community duplicate
   assert.equal(agenda.guide.find((venue) => venue.slug === 'guia-zocalo').communityVenueSlug, communityVenue.slug);
   const other = { id: 'c1', title: 'RAYMIX', venueName: 'Plaza de la Constitución', venueZone: 'Cuauhtémoc', source: 'comunidad', startsAt: ray.startsAt };
   const result = mergeCalendarListings([other, { ...other, id: 'c2', venueName: 'Otra sede' }], agenda.active);
-  assert.equal(result.length, 7);
+  assert.equal(result.length, 9);
   assert.equal(result.find((event) => event.id === 'c1').officialReference.sourceUrl, ray.sourceUrl);
   assert.equal(result.find((event) => event.id === 'c2').officialReference, undefined);
 });
@@ -93,4 +93,26 @@ test('exploration finds the venue and its current events by verified short names
   const hits = searchItems([...all.active, ...all.venues], { q: 'cenart' }, all.active, now);
   assert.equal(hits.some(({ id }) => id === 'guia-cenart'), true);
   assert.equal(hits.some(({ title }) => title === 'Corte Sagrado: tijera y trama'), true);
+});
+
+test('Cartelera CDMX requires a reviewed individual listing, not just a CDMX event or a self-supplied link', () => {
+  const { active } = calendarPresentation(catalogue, [], now);
+  const listings = active.filter(carteleraEventUrl);
+  assert.equal(listings.length, 2);
+  const listing = listings.find((event) => event.startsAt === '2026-12-18T21:00:00.000Z');
+  assert.equal(listing.title, 'Luces de Invierno 2026');
+  const original = catalogue.sources['cartelera-luces-invierno'].url;
+  assert.equal(carteleraEventUrl(listing), original);
+  for (const sourceUrl of ['https://cartelera.cdmx.gob.mx/', 'https://cartelera.cdmx.gob.mx/busqueda', 'https://cartelera.cdmx.gob.mx.ejemplo.org/42775/14-12-2026/luces-de-invierno-2026']) {
+    assert.equal(carteleraEventUrl({ ...listing, sourceUrl }), '');
+  }
+  assert.equal(carteleraEventUrl({ ...listing, needsReview: true }), '');
+  assert.equal(carteleraEventUrl({ ...listing, cancelled: true }), '');
+  assert.equal(carteleraEventUrl({ ...listing, source: 'comunidad' }), '');
+  assert.equal(carteleraEventUrl({ ...listing, source: 'comunidad', officialReference: { sourceUrl: original, sourceReviewedOn: '2026-12-14' } }), original);
+  assert.equal(carteleraEventUrl({ ...listing, isDemo: true }), '');
+  assert.equal(carteleraEventUrl({ ...listing, contentStatus: 'pending' }), '');
+  const profile = new URL(routes.carteleraCdmx, 'https://example.org');
+  assert.equal(routeForPath(profile.pathname, profile.search), 'eventos');
+  assert.equal(profile.searchParams.get('fuente'), 'cartelera-cdmx');
 });

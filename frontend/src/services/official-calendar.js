@@ -3,6 +3,23 @@ import categories from '../data/categories.json' with { type: 'json' };
 import { cityDay, cityDateTimeToInstant, EVENT_TIME_ZONE, shiftCityDay } from '../utils/cdmx-calendar.js';
 
 export const OFFICIAL_SOURCE = 'agenda-oficial';
+export const CARTELERA_CDMX = 'cartelera-cdmx';
+export const CARTELERA_CDMX_URL = 'https://cartelera.cdmx.gob.mx/';
+
+// Atribución editorial, no certificación del organizador. No basta con estar en
+// CDMX ni con enlazar la portada, el buscador o un comunicado de otra fuente.
+export function carteleraEventUrl(event) {
+  if (!event || event.isDemo !== false || event.contentStatus !== 'published'
+      || event.cancelled || event.needsReview) return '';
+  const reference = event.source === OFFICIAL_SOURCE ? event
+    : event.source === 'comunidad' ? event.officialReference : null;
+  const href = officialSourceUrl(reference?.sourceUrl);
+  if (!href || !civilDay(reference.sourceReviewedOn)) return '';
+  const url = new URL(href);
+  return url.hostname === 'cartelera.cdmx.gob.mx'
+    && /^\/\d+\/\d{2}-\d{2}-\d{4}\/[^/]+\/?$/.test(url.pathname)
+    ? href : '';
+}
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const PROFILE_ID = /^sb-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const DOMAINS = new Set(['cultura.cdmx.gob.mx', 'cartelera.cdmx.gob.mx', 'data.cultura.cdmx.gob.mx', 'gob.mx', 'sic.gob.mx', 'lospinos.cultura.gob.mx', 'cenart.gob.mx', 'mexicoescultura.com']);

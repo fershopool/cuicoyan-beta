@@ -2,6 +2,7 @@ import { withBase } from '../config/routes.js';
 
 // Iconos de línea (24×24) para la interfaz tipo app de los mockups. Trazo = currentColor.
 const paths = {
+  check: '<path d="m5 12 4 4L19 6"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/><path d="M8 13.5h.01M12 13.5h.01M16 13.5h.01M8 17h.01M12 17h.01M16 17h.01" stroke-width="2.4"/>',
   users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c.4-3.6 2.7-5.6 6-5.6s5.6 2 6 5.6"/><circle cx="17" cy="9" r="2.6"/><path d="M16.2 14.6c2.6-.2 4.5 1.5 4.8 4.4"/>',
   map: '<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/>',
