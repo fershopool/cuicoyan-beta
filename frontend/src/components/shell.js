@@ -8,7 +8,7 @@ import { syncFavorites, endFavoritesSession, clearFavorites } from '../services/
 import { icon } from './icons.js';
 
 const nav = [
-  ['Inicio', routes.home, 'home'], ['Explorar', routes.explorar, 'explorar'], ['Eventos', routes.eventos, 'eventos'],
+  ['Inicio', routes.home, 'home'], ['Comunidad', routes.comunidad, 'comunidad'], ['Explorar', routes.explorar, 'explorar'], ['Eventos', routes.eventos, 'eventos'],
   ['Artistas', routes.artistas, 'artistas'], ['Foros', routes.foros, 'foros'], ['Mapa', routes.mapa, 'mapa'],
   ['Para creadores', routes.creadores, 'creadores'], ['Perfil', routes.perfil, 'perfil'],
   ['Sobre Cuicoyan', routes.sobre, 'sobre'],

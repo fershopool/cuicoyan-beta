@@ -5,12 +5,13 @@ import categories from '../data/categories.json' with { type: 'json' };
 import convocatorias from '../data/convocatorias.json' with { type: 'json' };
 import help from '../data/help.json' with { type: 'json' };
 import { CONTENT_STATUS, isVisible } from '../config/content-status.js';
-import { withDraft } from './profile-draft.service.js';
+import { isPublicListing } from '../config/public-release.js';
 import { fetchPublishedArtists, fetchPublishedVenues } from './published-profiles.service.js';
-import { fetchUpcomingEvents } from './events.service.js';
+import { fetchUpcomingEvents, fetchEventById } from './events.service.js';
 import { eventFromRow } from './events-logic.js';
 
 const visible = (items) => items.filter(isVisible);
+const publicListings = (items) => items.filter(isPublicListing);
 
 // Perfiles aprobados en Supabase, cargados una vez por sesión. Van antes que el contenido demo.
 let publishedArtists = [];
@@ -30,9 +31,9 @@ export function loadPublishedProfiles() {
 }
 loadPublishedProfiles();
 
-export const getEvents = () => [...publishedEvents, ...visible(events)];
-export const getArtists = () => [...publishedArtists, ...visible(artists).map((item) => withDraft('artista', item))];
-export const getVenues = () => [...publishedVenues, ...visible(venues).map((item) => withDraft('foro', item))];
+export const getEvents = () => publicListings([...publishedEvents, ...events]);
+export const getArtists = () => publicListings([...publishedArtists, ...artists]);
+export const getVenues = () => publicListings([...publishedVenues, ...venues]);
 export const getCategories = () => categories;
 export const getCalls = () => visible(convocatorias);
 export const getHelp = () => visible(help);
@@ -194,6 +195,13 @@ export async function loadRemoteEvents() {
 export async function loadRemoteEvent(slug) {
   const cached = getCachedRemoteEvent(slug);
   if (cached) return cached;
+  if (/^evento-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(slug)) {
+    await loadPublishedProfiles();
+    const result = await fetchEventById(slug.slice(7));
+    const item = result && eventFromRow(result.row, { artists: publishedArtists, venues: publishedVenues, mediaUrl: result.mediaUrl, dateLabel });
+    if (item) cacheRemoteEvent(slug, item);
+    return item || null;
+  }
   const baseUrl = apiBaseUrl();
   if (typeof fetch !== 'function') return getEvent(slug) || null;
   if (!baseUrl) return getEvent(slug) || null;

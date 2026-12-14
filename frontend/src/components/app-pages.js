@@ -10,7 +10,10 @@ import { getCategories, getVenueById, getArtistById } from '../services/content.
 import { listMine } from '../services/profiles-remote.service.js';
 import { mapView, miniMap } from './map.js';
 import { profileHero, safeUrl } from './profile-kit.js';
+import { followButton } from './social-account.js';
+import { profilePostsSection } from './social-feed.js';
 import { storiesRow } from './stories.js';
+import { eventParticipation } from './event-participation.js';
 import { eventsDialog } from './profile-hub.js';
 import { DAYS, SERVICES, ACCESS, VENUE_TYPES, SOCIALS } from '../services/profile-draft.service.js';
 
@@ -60,7 +63,7 @@ export function artistRow(artist, next) {
       el('p', { className: 'artist-bio', text: artist.bio }),
       next ? el('p', { className: 'artist-next' }, [icon('calendar', { size: 16 }), `Próximo: ${shortDate(next.dateLabel)} • ${next.title}`]) : null,
     ]),
-    favoriteButton('artist', artist.id, artist.name),
+    el('div', { className: 'social-controls' }, [followButton('artist', artist), favoriteButton('artist', artist.id, artist.name)]),
   ]);
 }
 
@@ -73,7 +76,7 @@ export function venueRow(venue) {
       el('p', { className: 'venue-row-where' }, [el('strong', { text: venue.zone }), venue.address ? ` • ${venue.address}` : '']),
       el('p', { className: 'artist-bio', text: venue.description }),
     ]),
-    favoriteButton('venue', venue.id, venue.name),
+    el('div', { className: 'social-controls' }, [followButton('venue', venue), favoriteButton('venue', venue.id, venue.name)]),
   ]);
 }
 
@@ -99,16 +102,12 @@ export function renderArtistsPage(artists, events) {
     const searching = Boolean(state.q.trim());
     let items = artists.filter((artist) => !searching || matchesQuery(`${artist.name} ${artist.discipline} ${artist.tagline} ${artist.bio} ${profileEventsText(artist, events)}`, state.q));
     if (state.discipline) items = items.filter((artist) => artist.discipline === state.discipline);
-    if (!searching) items = items.filter((artist) => isFavorite('artist', artist.id));
     pills.forEach((pill) => pill.setAttribute('aria-pressed', String(pill.dataset.value === state.discipline)));
-    count.textContent = searching ? `${items.length} resultado${items.length === 1 ? '' : 's'}` : `${items.length} que sigues`;
-    const empty = searching || state.discipline
-      ? el('div', { className: 'empty-state' }, [el('h3', { text: 'No encontramos artistas' }), el('p', { className: 'muted', text: 'Prueba otra palabra o quita el filtro de disciplina.' })])
-      : el('div', { className: 'empty-state' }, [el('h3', { text: 'Aún no sigues a ningún artista' }), el('p', { className: 'muted', text: 'Busca arriba por nombre o categoría, como fandango, y toca el corazón para seguir.' })]);
+    count.textContent = `${items.length} resultado${items.length === 1 ? '' : 's'}`;
+    const empty = el('div', { className: 'empty-state' }, [el('h3', { text: 'No encontramos artistas' }), el('p', { className: 'muted', text: 'Prueba otra palabra o quita el filtro de disciplina.' })]);
     list.replaceChildren(...(items.length ? items.map(row) : [empty]));
   }
-  list.addEventListener('click', (event) => { if (!state.q.trim() && event.target.closest('.favorite-button')) window.setTimeout(paint, 0); });
-  wrap('artists-page', [pageHead('Personas y colectivos', 'Artistas', count), stories, el('div', { className: 'app-search' }, [icon('search', { size: 24 }), input, filterButton]), pillRow, list, demoNote('Perfiles demostrativos, sin cuentas ni seguimiento remoto.')]);
+  wrap('artists-page', [pageHead('Personas y colectivos', 'Artistas', count), stories, el('div', { className: 'app-search' }, [icon('search', { size: 24 }), input, filterButton]), pillRow, list]);
   paint();
 }
 
@@ -162,7 +161,7 @@ export function renderFavoritesPage({ events, artists, venues }) {
     note.replaceChildren(icon('user', { size: 26 }), session ? 'Tus favoritos se guardan en tu cuenta.' : 'Inicia sesión para guardar tus favoritos en tu cuenta y verlos en cualquier dispositivo.');
     if (!session) note.append(el('button', { className: 'button ghost', type: 'button', text: 'Iniciar sesión con Google', onclick: () => signInWithGoogle(`${window.location.origin}${routes.cuenta}`).catch(() => announce('No pudimos iniciar tu sesión. Inténtalo de nuevo.')) }));
   }).catch(() => { /* sin sesión disponible: queda el aviso local */ });
-  wrap('favorites-page', [pageHead('Tu selección', 'Favoritos', el('a', { className: 'app-link', href: routes.onboarding }, [icon('settings', { size: 26 }), 'Ajustes'])), el('div', { className: 'fav-pills', attrs: { role: 'group', 'aria-label': 'Tipo de favorito' } }, pills), banner, list, note, demoNote()]);
+  wrap('favorites-page', [pageHead('Tu selección', 'Favoritos', el('a', { className: 'app-link', href: routes.onboarding }, [icon('settings', { size: 26 }), 'Ajustes'])), el('div', { className: 'fav-pills', attrs: { role: 'group', 'aria-label': 'Tipo de favorito' } }, pills), banner, list, note]);
   paint();
 }
 
@@ -173,6 +172,7 @@ const placeBadge = () => el('span', { className: 'place-badge', attrs: { 'aria-h
 // Mapa + lista de espacios (compartido por la página de mapa y la portada).
 export function mapBlock(venues, initialId, onSelect) {
   const initial = venues.find((venue) => venue.id === initialId) || venues[0];
+  if (!initial) return { shell: el('div', { className: 'empty-state', text: 'Aún no hay espacios con ubicación publicada.' }), rows: [], initial: null, view: null };
   const rows = venues.map((venue) => { const row = el('a', { className: 'place-row', href: routes.foro(venue.slug), dataset: { venueId: venue.id } }, [placeBadge(), el('span', { className: 'place-link-text' }, [el('strong', { text: venue.name }), el('span', { text: placeWhere(venue) })]), icon('chevron', { size: 22 })]); row.addEventListener('mouseenter', () => view.select(venue.id)); row.addEventListener('focus', () => view.select(venue.id)); return row; });
   const view = mapView(venues, initial.id, (venue) => { rows.forEach((row) => row.classList.toggle('active', row.dataset.venueId === venue.id)); onSelect?.(venue); });
   const shell = el('div', { className: 'map-shell' }, [view.map, el('span', { className: 'map-region' }, [icon('pin', { size: 22 }), 'CDMX', icon('chevron', { size: 16, className: 'caret' })])]);
@@ -181,6 +181,9 @@ export function mapBlock(venues, initialId, onSelect) {
 }
 
 export function renderMapPage(venues) {
+  if (!venues.length) {
+    return wrap('map-page', [pageHead('Explora la ciudad', 'Mapa cultural'), mapBlock(venues).shell, backLink('Ver los foros', routes.foros)]);
+  }
   const numberWords = { 3: 'Tres', 4: 'Cuatro', 5: 'Cinco', 6: 'Seis' };
   const selectedTitle = el('h2');
   const selectedCopy = el('p', { className: 'place-selected-copy' });
@@ -200,7 +203,7 @@ export function renderMapPage(venues) {
   const selected = el('section', { className: 'place-selected', attrs: { 'aria-live': 'polite' } }, [el('span', { className: 'eyebrow', text: 'Lugar seleccionado' }), selectedTitle, selectedCopy, selectedLink]);
   const places = el('section', { className: 'place-list' }, [el('div', { className: 'block-title' }, [el('h2', { text: `${numberWords[venues.length] || venues.length} espacios para comenzar` }), el('span', { className: 'see-all' }, ['CDMX', icon('chevron', { size: 16 })])]), el('div', { className: 'place-rows' }, rows)]);
   paintSelected(initial);
-  wrap('map-page', [head, filters, el('div', { className: 'map-grid' }, [el('div', { className: 'map-col' }, [shell, selected]), el('div', { className: 'map-col' }, [places])]), demoNote('Cada punto del mapa es conceptual y está pendiente de verificación geográfica. Mapa: © OpenStreetMap / Protomaps.')]);
+  wrap('map-page', [head, filters, el('div', { className: 'map-grid' }, [el('div', { className: 'map-col' }, [shell, selected]), el('div', { className: 'map-col' }, [places])]), el('p', { className: 'muted', text: 'Mapa: © OpenStreetMap / Protomaps. Confirma la dirección con el espacio.' })]);
 }
 
 /* ------------------------------------------------------------------ Fichas */
@@ -213,7 +216,7 @@ export function renderArtistProfile(artist, { events }) {
   if (custom && !isDemo(artist)) hero.append(favoriteButton('artist', artist.id, artist.name));
   const bio = el('section', { className: 'profile-block' }, [sectionTitle('flower', 'Biografía'), el('p', { className: 'profile-bio', text: (custom?.longBio) || artist.longBio || artist.bio })]);
   const dates = el('section', { className: 'profile-block' }, [sectionTitle('calendar', 'Próximas fechas', seeAll(routes.eventos)), next.length ? el('div', { className: 'event-rows' }, next.map(eventRow)) : el('p', { className: 'muted', text: 'Aún no hay fechas confirmadas.' })]);
-  wrap('profile-page', [backLink('Regresar', routes.artistas), hero, editButton('artista', artist), custom?.sections.bio === false ? null : bio, custom?.sections.dates === false ? null : dates, isDemo(artist) ? demoNote('Perfil demostrativo: no se muestran contacto, redes ni métricas hasta contar con autorización.') : null]);
+  wrap('profile-page', [backLink('Regresar', routes.artistas), hero, followButton('artist', artist), editButton('artista', artist), custom?.sections.bio === false ? null : bio, custom?.sections.dates === false ? null : dates, profilePostsSection('artista', artist), isDemo(artist) ? demoNote('Perfil demostrativo: no se muestran contacto, redes ni métricas hasta contar con autorización.') : null]);
 }
 
 // «Editar perfil» aparece solo en un perfil propio (los de demostración no son de nadie).
@@ -270,7 +273,7 @@ export function renderVenueProfile(venue, { events }) {
   const box = card.querySelector('.venue-minimap');
   if (box && venue.mapVisible !== false) miniMap(box, venue);
   const gallery = d?.gallery.length ? el('section', { className: 'profile-block' }, [sectionTitle('image', 'Galería'), el('div', { className: 'venue-gallery' }, d.gallery.map((src, index) => el('img', { src, alt: `Foto ${index + 1} de ${venue.name}`, loading: 'lazy', decoding: 'async' })))]) : null;
-  wrap('venue-page', [el('div', { className: 'detail-back' }, [el('a', { className: 'back-circle', href: routes.foros, attrs: { 'aria-label': 'Volver a foros' } }, [icon('back', { size: 24 })]), el('span', { text: 'Detalle del espacio' })]), hero, editButton('foro', venue), show('about') ? el('section', { className: 'profile-block' }, [sectionTitle('flower', 'Sobre el espacio'), el('p', { className: 'profile-bio', text: d?.longBio || venue.description })]) : null, show('info') ? card : null, show('gallery') ? gallery : null, show('dates') ? el('section', { className: 'profile-block' }, [sectionTitle('flower', 'Próximas fechas', seeAll(routes.eventos)), at.length ? el('div', { className: 'event-rows' }, at.map(eventRow)) : el('p', { className: 'muted', text: 'Aún no hay fechas confirmadas.' })]) : null, isDemo(venue) ? demoNote('Espacio demostrativo: horarios, contacto y accesibilidad requieren una fuente aprobada.') : null]);
+  wrap('venue-page', [el('div', { className: 'detail-back' }, [el('a', { className: 'back-circle', href: routes.foros, attrs: { 'aria-label': 'Volver a foros' } }, [icon('back', { size: 24 })]), el('span', { text: 'Detalle del espacio' })]), hero, followButton('venue', venue), editButton('foro', venue), show('about') ? el('section', { className: 'profile-block' }, [sectionTitle('flower', 'Sobre el espacio'), el('p', { className: 'profile-bio', text: d?.longBio || venue.description })]) : null, show('info') ? card : null, show('gallery') ? gallery : null, show('dates') ? el('section', { className: 'profile-block' }, [sectionTitle('flower', 'Próximas fechas', seeAll(routes.eventos)), at.length ? el('div', { className: 'event-rows' }, at.map(eventRow)) : el('p', { className: 'muted', text: 'Aún no hay fechas confirmadas.' })]) : null, profilePostsSection('foro', venue), isDemo(venue) ? demoNote('Espacio demostrativo: horarios, contacto y accesibilidad requieren una fuente aprobada.') : null]);
 }
 
 export function renderEventDetail(item, { artists }) {
@@ -285,12 +288,21 @@ export function renderEventDetail(item, { artists }) {
   favorite.addEventListener('click', () => { const saved = toggleFavorite('event', item.id); paintFav(); announce(saved ? 'Evento guardado en favoritos' : 'Evento eliminado de favoritos'); });
   paintFav();
   const facts = [['calendar', 'Fecha', [date, time].filter(Boolean).join(' · ')], ['pin', 'Lugar', venue ? [venue.name, venue.zone].filter(Boolean).join(' · ') : 'Sede por confirmar'], ['clock', 'Entrada', item.priceLabel], ['users', 'Público', item.audience]];
-  const hero = el('section', { className: `detail-hero${pictures.length ? '' : ' no-photo'}` }, [el('div', { className: 'detail-hero-art', attrs: { 'aria-hidden': 'true' } }, pictures), el('div', { className: 'detail-hero-copy' }, [el('span', { className: 'eyebrow', text: item.isDemo === false ? 'Evento publicado' : 'Evento demostrativo' }), el('h1', { text: item.title }), el('p', { text: item.description })])]);
+  const hero = el('section', { className: `detail-hero${pictures.length ? '' : ' no-photo'}` }, [el('div', { className: 'detail-hero-art', attrs: { 'aria-hidden': 'true' } }, pictures), el('div', { className: 'detail-hero-copy' }, [el('span', { className: 'eyebrow', text: item.cancelled ? 'Evento cancelado' : item.isDemo === false ? 'Evento publicado' : 'Evento demostrativo' }), el('h1', { text: item.title }), el('p', { text: item.description })])]);
+  const original = safeUrl(item.sourceUrl);
+  const attribution = item.source === 'comunidad'
+    ? el('p', { className: 'muted', text: 'Publicado por la comunidad de Cuicoyan. Confirma cualquier cambio con el organizador.' })
+    : original && item.sourceCredit
+      ? el('p', { className: 'muted' }, ['Fuente: ', el('a', { href: original, text: item.sourceCredit, attrs: { rel: 'noopener noreferrer' } })])
+      : null;
   wrap('event-page', [backLink('Regresar', routes.eventos), hero,
+    attribution,
+    item.source === 'comunidad' ? eventParticipation(item) : null,
+    venue?.id && venue?.slug ? el('a', { className: 'button secondary', href: routes.foro(venue.slug), text: 'Ver foro: ' + venue.name }) : null,
     el('dl', { className: 'detail-facts' }, facts.map(([iconName, term, value]) => el('div', {}, [icon(iconName, { size: 26 }), el('dt', { text: term }), el('dd', { text: value })]))),
     el('section', { className: 'profile-block' }, [sectionTitle('flower', 'Sobre este encuentro'), el('p', { className: 'profile-bio', text: item.description }), el('div', { className: 'ev-tags' }, (item.categorySlugs || []).map((slug) => el('span', { className: 'ev-tag', dataset: { cat: slug }, text: labels[slug] || slug }))), el('div', { className: 'detail-actions' }, [favorite, venue?.id ? el('a', { className: 'button secondary', href: `${routes.mapa}?foro=${venue.slug}`, text: 'Ver en mapa' }) : null])]),
     related.length ? el('section', { className: 'profile-block' }, [sectionTitle('users', 'Artistas relacionados'), el('div', { className: 'artist-list' }, related.map((artist) => el('article', { className: 'artist-row' }, [el('span', { className: 'artist-avatar' }, [avatar(artist)]), el('div', { className: 'artist-main' }, [el('h3', {}, [el('a', { href: routes.artista(artist.slug), text: artist.name })]), el('p', { className: 'artist-tags' }, [el('span', { text: artist.discipline }), el('i', { text: '•' }), el('span', { text: artist.tagline })]), el('p', { className: 'artist-bio', text: artist.bio })]), favoriteButton('artist', artist.id, artist.name)])))]) : null,
-    el('section', { className: 'profile-block detail-soon' }, [el('strong', { text: 'Acciones no disponibles aún' }), el('p', { className: 'muted', text: 'Reservar, comprar, añadir al calendario y compartir se habilitarán cuando exista un canal aprobado.' }), el('button', { className: 'button', type: 'button', disabled: true, text: 'Próximamente' })]),
+    item.source === 'comunidad' ? null : el('section', { className: 'profile-block detail-soon' }, [el('strong', { text: 'Acciones no disponibles aún' }), el('p', { className: 'muted', text: 'Reservar, comprar, añadir al calendario y compartir se habilitarán cuando exista un canal aprobado.' }), el('button', { className: 'button', type: 'button', disabled: true, text: 'Próximamente' })]),
     isDemo(item) ? demoNote() : null]);
 }
 
@@ -299,7 +311,7 @@ const searchField = (name, value, placeholder, label) => el('label', { className
 const selectField = (name, label, options, current) => el('label', { className: 'select-pill' }, [el('span', { className: 'sr-only', text: label }), el('select', { name }, options.map(([value, text]) => el('option', { value, text, selected: value === current })))]);
 
 export function renderEventsPage({ items, zones, categories, state, navigate, eventCard }) {
-  const form = el('form', { className: 'filter-bar', attrs: { 'aria-label': 'Filtros de eventos' } }, [
+  const form = el('form', { className: 'filter-bar', attrs: { role: 'search', 'aria-label': 'Filtros de eventos' } }, [
     searchField('q', state.q, 'Buscar eventos'),
     selectField('date', 'Fecha', [['all', 'Cualquier fecha'], ['today', 'Hoy'], ['weekend', 'Este fin de semana'], ['month', 'Este mes']], state.date),
     selectField('zone', 'Zona', [['', 'Todas las zonas'], ...zones.map((zone) => [zone, zone])], state.zone),
@@ -319,16 +331,13 @@ export function renderVenuesPage(venues, events = []) {
   const count = el('span', { className: 'app-count' });
   const paint = () => {
     const searching = Boolean(input.value.trim());
-    const items = venues.filter((venue) => searching ? matchesQuery(`${venue.name} ${venue.zone} ${venue.description} ${(venue.categories || []).join(' ')} ${profileEventsText(venue, events)}`, input.value) : isFavorite('venue', venue.id));
-    count.textContent = searching ? `${items.length} resultado${items.length === 1 ? '' : 's'}` : `${items.length} que sigues`;
-    const empty = searching
-      ? el('div', { className: 'empty-state' }, [el('h3', { text: 'No encontramos espacios' }), el('p', { className: 'muted', text: 'Prueba con otra palabra.' })])
-      : el('div', { className: 'empty-state' }, [el('h3', { text: 'Aún no sigues ningún foro' }), el('p', { className: 'muted', text: 'Busca arriba por nombre, zona o categoría, como fandango, y toca el corazón para seguir.' })]);
+    const items = venues.filter((venue) => searching ? matchesQuery(`${venue.name} ${venue.zone} ${venue.description} ${(venue.categories || []).join(' ')} ${profileEventsText(venue, events)}`, input.value) : true);
+    count.textContent = `${items.length} resultado${items.length === 1 ? '' : 's'}`;
+    const empty = el('div', { className: 'empty-state' }, [el('h3', { text: 'No encontramos espacios' }), el('p', { className: 'muted', text: 'Prueba con otra palabra.' })]);
     list.replaceChildren(...(items.length ? items.map(venueRow) : [empty]));
   };
-  list.addEventListener('click', (event) => { if (!input.value.trim() && event.target.closest('.favorite-button')) window.setTimeout(paint, 0); });
   input.addEventListener('input', paint);
-  wrap('venues-page', [pageHead('Espacios culturales', 'Foros', count), storiesRow('foro', venues), el('div', { className: 'app-search' }, [icon('search', { size: 24 }), input, el('a', { className: 'filter-button', href: routes.mapa, attrs: { 'aria-label': 'Ver en el mapa' } }, [icon('map', { size: 22 })])]), list, demoNote('Directorio local con zonas generales y puntos conceptuales por verificar.')]);
+  wrap('venues-page', [pageHead('Espacios culturales', 'Foros', count), storiesRow('foro', venues), el('div', { className: 'app-search' }, [icon('search', { size: 24 }), input, el('a', { className: 'filter-button', href: routes.mapa, attrs: { 'aria-label': 'Ver en el mapa' } }, [icon('map', { size: 22 })])]), list]);
   paint();
 }
 
@@ -336,9 +345,9 @@ export function renderExplorePage({ results, categories, state, navigate, eventC
   const form = el('form', { className: 'filter-bar', attrs: { role: 'search', 'aria-label': 'Buscar en Cuicoyan' } }, [searchField('q', state.q, 'Busca eventos, artistas o lugares'), el('button', { className: 'button', type: 'submit', text: 'Buscar' })]);
   form.addEventListener('submit', (event) => { event.preventDefault(); navigate({ q: form.elements.q.value, categoria: state.categoria, intencion: state.intencion }); });
   const chips = categories.map((category) => { const chip = el('button', { className: 'cat-chip', type: 'button', style: `--chip-color:var(--${category.color === 'brand' ? 'primary' : category.color})`, attrs: { 'aria-pressed': String((category.slug === 'todos' && !state.categoria) || category.slug === state.categoria) } }, [icon(category.slug === 'todos' ? 'all' : category.slug, { size: 24, className: 'cat-icon' }), el('span', { text: category.label })]); chip.addEventListener('click', () => navigate({ q: form.elements.q.value, categoria: category.slug === 'todos' ? '' : category.slug, intencion: state.intencion })); return chip; });
-  const intentions = [['Cerca de ti', 'cerca'], ['Este fin de semana', 'fin-de-semana'], ['Entrada libre', 'libre'], ['Para ir en familia', 'familia'], ['Tradición', 'tradicion'], ['Escena independiente', 'independiente']].map(([label, value]) => { const chip = el('button', { className: 'intent-chip', type: 'button', text: label, attrs: { 'aria-pressed': String(state.intencion === value) } }); chip.addEventListener('click', () => navigate({ q: form.elements.q.value, categoria: state.categoria, intencion: state.intencion === value ? '' : value })); return chip; });
+  const intentions = [['Cerca de ti', 'cerca'], ['Este fin de semana', 'fin-de-semana'], ['Entrada libre', 'libre'], ['Para ir en familia', 'familia'], ['Tradición', 'tradicion'], ['Escena independiente', 'independiente']].map(([label, value]) => { const chip = el('button', { className: 'intent-chip', type: 'button', text: label, attrs: { 'aria-pressed': String(state.intencion === value) } }); chip.addEventListener('click', () => { if (value === 'cerca') { window.location.href = routes.mapa; return; } navigate({ q: form.elements.q.value, categoria: state.categoria, intencion: state.intencion === value ? '' : value }); }); return chip; });
   const evs = results.filter((item) => item.title), arts = results.filter((item) => item.discipline), vens = results.filter((item) => !item.title && !item.discipline);
   const group = (iconName, title, items, node) => items.length ? el('section', { className: 'profile-block' }, [sectionTitle(iconName, title), node]) : null;
   const blocks = [group('calendar', 'Eventos', evs, el('div', { className: 'ev-list' }, evs.map(eventCard))), group('users', 'Artistas', arts, el('div', { className: 'artist-list' }, arts.map((artist) => artistRow(artist, events.find((event) => event.id === artist.nextEventId))))), group('pin', 'Espacios', vens, el('div', { className: 'venue-list' }, vens.map(venueRow)))].filter(Boolean);
-  wrap('explore-page', [pageHead('Explora a tu manera', 'Explorar', el('span', { className: 'app-count', text: `${results.length} resultado${results.length === 1 ? '' : 's'}` })), form, el('div', { className: 'cat-row', attrs: { role: 'group', 'aria-label': 'Categorías culturales' } }, chips), el('div', { className: 'intent-row', attrs: { role: 'group', 'aria-label': 'Intenciones' } }, intentions), ...(blocks.length ? blocks : [el('div', { className: 'empty-state' }, [el('h3', { text: 'No encontramos coincidencias' }), el('p', { className: 'muted', text: 'Prueba otra palabra o limpia los filtros para ver el contenido disponible.' }), el('a', { className: 'button', href: routes.explorar, text: 'Limpiar filtros' })])]), demoNote()]);
+  wrap('explore-page', [pageHead('Explora a tu manera', 'Explorar', el('span', { className: 'app-count', text: `${results.length} resultado${results.length === 1 ? '' : 's'}` })), form, el('div', { className: 'cat-row', attrs: { role: 'group', 'aria-label': 'Categorías culturales' } }, chips), el('div', { className: 'intent-row', attrs: { role: 'group', 'aria-label': 'Intenciones' } }, intentions), ...(blocks.length ? blocks : [el('div', { className: 'empty-state' }, [el('h3', { text: 'No encontramos coincidencias' }), el('p', { className: 'muted', text: 'Prueba otra palabra o limpia los filtros para ver el contenido disponible.' }), el('a', { className: 'button', href: routes.explorar, text: 'Limpiar filtros' })])])]);
 }

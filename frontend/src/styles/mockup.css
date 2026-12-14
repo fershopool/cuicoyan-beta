@@ -701,3 +701,17 @@ a:hover img.avatar-full, button:hover img.avatar-full, article:hover img.avatar-
 .ev-form { grid-template-columns: 1fr !important; gap: .9rem; }
 .ev-quick { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: -.4rem; }
 .ev-form textarea { min-height: 6rem; }
+
+/* Social actions stay legible on narrow event and profile cards. */
+.social-controls { display:flex; align-items:center; flex-wrap:wrap; gap:.55rem; }
+.social-controls .button[aria-pressed="true"] { border-style:solid; background:var(--primary); color:#fff; }
+.social-comments { display:grid; gap:.75rem; }
+.social-comments article { border-block-end:1px solid currentColor; padding-block:.6rem; overflow-wrap:anywhere; }
+.social-post-dialog { width:min(92vw,640px); max-height:85dvh; overflow:auto; }
+.social-post-dialog textarea { width:100%; min-height:5rem; }
+.artist-row > .social-controls, .venue-row > .social-controls { position:relative; z-index:2; }
+@media (max-width: 480px) {
+  .artist-row > .social-controls, .venue-row > .social-controls { grid-column:2 / -1; }
+  .artist-row, .venue-row { grid-template-columns:60px minmax(0, 1fr); gap:.55rem .75rem; }
+  .artist-row > .artist-avatar, .venue-row > .venue-thumb { width:60px; height:60px; }
+}
