@@ -1,3 +1,5 @@
+import { myCalendarActions } from './my-calendar.js';
+import { eventSchedule } from './event-schedule.js';
 import { agendaOnly } from '../config/edition.js';
 import { OFFICIAL_SOURCE, CARTELERA_CDMX_URL } from '../services/official-calendar.js';
 // Pantallas con el lenguaje de los mockups: Artistas, Favoritos, Mapa y fichas (artista, espacio, evento).
@@ -218,7 +220,7 @@ export function renderArtistProfile(artist, { events }) {
   const hero = custom ? profileHero(artist, custom).node : el('section', { className: 'profile-hero', dataset: { tone: artist.tone || 'pink' } }, [el('div', { className: 'profile-copy' }, [el('span', { className: 'eyebrow', text: 'Artes vivas · CDMX' }), el('h1', { text: artist.name }), el('p', { className: 'profile-tags' }, [artist.discipline, ' • ', artist.tagline]), el('p', { className: 'profile-short', text: artist.bio })]), art, favoriteButton('artist', artist.id, artist.name)]);
   if (custom && !isDemo(artist)) hero.append(favoriteButton('artist', artist.id, artist.name));
   const bio = el('section', { className: 'profile-block' }, [sectionTitle('flower', 'Biografía'), el('p', { className: 'profile-bio', text: (custom?.longBio) || artist.longBio || artist.bio })]);
-  const dates = el('section', { className: 'profile-block' }, [sectionTitle('calendar', 'Próximas fechas', seeAll(routes.eventos)), next.length ? el('div', { className: 'event-rows' }, next.map(eventRow)) : el('p', { className: 'muted', text: 'Aún no hay fechas confirmadas.' })]);
+  const dates = el('section', { className: 'profile-block' }, [sectionTitle('calendar', 'Próximas fechas', seeAll(routes.eventos)), eventSchedule({ items: next, renderItem: eventRow, title: 'Fechas del artista' })]);
   wrap('profile-page', [backLink('Regresar', routes.artistas), hero, followButton('artist', artist), editButton('artista', artist), custom?.sections.bio === false ? null : bio, custom?.sections.dates === false ? null : dates, profilePostsSection('artista', artist), isDemo(artist) ? demoNote('Perfil demostrativo: no se muestran contacto, redes ni métricas hasta contar con autorización.') : null]);
 }
 
@@ -284,7 +286,7 @@ export function renderVenueProfile(venue, { events }) {
     agendaOnly || venue.communityVenueSlug || venue.slug === 'guia-zocalo' ? null : el('p', { className: 'muted', text: 'Crea un borrador de perfil y envíalo a revisión. El equipo debe verificar la representación antes de vincularlo.' }),
     agendaOnly || venue.slug === 'guia-zocalo' ? null : el('a', { className: 'button secondary', href: venue.communityVenueSlug ? routes.foro(venue.communityVenueSlug) : `${routes.perfil}?tipo=foro&recinto=${encodeURIComponent(venue.slug)}`, text: venue.communityVenueSlug ? 'Ver perfil de la comunidad' : '¿Representas a este foro? Crea tu perfil' }),
   ]) : null;
-  wrap('venue-page', [el('div', { className: 'detail-back' }, [el('a', { className: 'back-circle', href: routes.foros, attrs: { 'aria-label': 'Volver a foros' } }, [icon('back', { size: 24 })]), el('span', { text: 'Detalle del espacio' })]), hero, attribution, editorial ? null : followButton('venue', venue), editButton('foro', venue), show('about') ? el('section', { className: 'profile-block' }, [sectionTitle('flower', 'Sobre el espacio'), el('p', { className: 'profile-bio', text: d?.longBio || venue.description })]) : null, show('info') ? card : null, show('gallery') ? gallery : null, show('dates') ? el('section', { className: 'profile-block' }, [sectionTitle('flower', 'Próximas fechas', seeAll(routes.eventos)), at.length ? el('div', { className: 'event-rows' }, at.map(eventRow)) : el('p', { className: 'muted', text: 'Aún no hay fechas confirmadas.' })]) : null, profilePostsSection('foro', venue), isDemo(venue) ? demoNote('Espacio demostrativo: horarios, contacto y accesibilidad requieren una fuente aprobada.') : null]);
+  wrap('venue-page', [el('div', { className: 'detail-back' }, [el('a', { className: 'back-circle', href: routes.foros, attrs: { 'aria-label': 'Volver a foros' } }, [icon('back', { size: 24 })]), el('span', { text: 'Detalle del espacio' })]), hero, attribution, editorial ? null : followButton('venue', venue), editButton('foro', venue), show('about') ? el('section', { className: 'profile-block' }, [sectionTitle('flower', 'Sobre el espacio'), el('p', { className: 'profile-bio', text: d?.longBio || venue.description })]) : null, show('info') ? card : null, show('gallery') ? gallery : null, show('dates') ? el('section', { className: 'profile-block' }, [sectionTitle('flower', 'Próximas fechas', seeAll(routes.eventos)), eventSchedule({ items: at, renderItem: eventRow, title: 'Fechas del foro' })]) : null, profilePostsSection('foro', venue), isDemo(venue) ? demoNote('Espacio demostrativo: horarios, contacto y accesibilidad requieren una fuente aprobada.') : null]);
 }
 
 export function renderEventDetail(item, { artists }) {
@@ -321,6 +323,7 @@ export function renderEventDetail(item, { artists }) {
       : null;
   wrap('event-page', [backLink('Regresar', routes.eventos), hero,
     el('dl', { className: 'detail-facts' }, facts.map(([iconName, term, value]) => el('div', {}, [icon(iconName, { size: 26 }), el('dt', { text: term }), el('dd', { text: value })]))),
+    myCalendarActions(item),
     sourceBadge,
     attribution,
     item.source === 'comunidad' ? eventParticipation(item) : null,
@@ -345,8 +348,8 @@ export function renderEventsPage({ items, zones, categories, state, navigate, ev
     ]),
   ]);
   const form = el('form', { className: 'filter-bar', attrs: { role: 'search', 'aria-label': 'Filtros de eventos' } }, [
-    searchField('q', state.q, 'Buscar eventos'),
-    selectField('date', 'Fecha', [['all', 'Cualquier fecha'], ['today', 'Hoy'], ['weekend', 'Este fin de semana'], ['month', 'Este mes']], state.date),
+    searchField('q', state.q, 'Buscar evento, artista o foro'),
+    selectField('date', 'Fecha', [['all', 'Cualquier fecha'], ['today', 'Hoy'], ['weekend', 'Este fin de semana'], ['month', 'Este mes'], ['past', 'Fechas pasadas']], state.date),
     selectField('zone', 'Zona', [['', 'Todas las zonas'], ...zones.map((zone) => [zone, zone])], state.zone),
     selectField('categoria', 'Categoría', [['', 'Todas las categorías'], ...categories.slice(1).map((category) => [category.slug, category.label])], state.categoria),
     el('button', { className: 'button', type: 'submit', text: 'Aplicar filtros' }),
@@ -354,18 +357,19 @@ export function renderEventsPage({ items, zones, categories, state, navigate, ev
   ]);
   form.addEventListener('submit', (event) => { event.preventDefault(); navigate(Object.fromEntries(new FormData(form))); });
   form.querySelectorAll('select').forEach((select) => select.addEventListener('change', () => form.requestSubmit()));
-  const waiting = isCartelera && !sourceCount;
-  const list = el('div', { className: 'ev-list' }, items.length ? items.map(eventCard) : [el('div', { className: 'empty-state' }, [
-    el('h3', { text: waiting ? 'Aún no hay próximas fechas verificadas aquí' : 'No encontramos eventos' }),
-    el('p', { className: 'muted', text: waiting ? 'Mientras tanto, consulta la programación en la web original.' : 'Prueba otra combinación de filtros.' }),
-  ])]);
+  const waiting = isCartelera && !sourceCount && state.date !== 'past';
+  const list = eventSchedule({
+    items, renderItem: eventCard, listClass: 'ev-list', title: 'Vista de eventos',
+    emptyText: waiting ? 'Aún no hay próximas fechas verificadas aquí. Puedes consultar la programación en la web original.' : 'No encontramos eventos con estos filtros.',
+  });
   const sourceNav = el('nav', { className: 'cartelera-nav', attrs: { 'aria-label': 'Agendas de eventos' } }, [
     el('a', { href: routes.eventos, className: 'button secondary', text: 'Todos los eventos', attrs: isCartelera ? {} : { 'aria-current': 'page' } }),
     el('a', { href: routes.carteleraCdmx, className: 'button secondary', text: 'Cartelera CDMX', attrs: isCartelera ? { 'aria-current': 'page' } : {} }),
+    el('a', { href: routes.miCalendario, className: 'button secondary', text: 'Mi calendario' }),
   ]);
   wrap('events-page', [
     pageHead(isCartelera ? 'Agenda externa' : 'Agenda local', isCartelera ? 'Cartelera CDMX' : 'Eventos', el('span', { className: 'app-count', text: `${items.length} evento${items.length === 1 ? '' : 's'}` })),
-    sourceNav, isCartelera ? sourceProfile : null, waiting ? null : form, list,
+    sourceNav, isCartelera ? sourceProfile : null, form, list,
     items.some(isDemo) ? demoNote('Los registros de esta agenda son demostrativos y deben verificarse antes de publicar.') : null,
   ]);
 }

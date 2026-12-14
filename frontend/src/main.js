@@ -4,7 +4,7 @@ import { routeForPath, detailSlug, routes, withBase } from './config/routes.js';
 import { CARTELERA_CDMX, carteleraEventUrl } from './services/official-calendar.js';
 import { matchesCityDate } from './utils/cdmx-calendar.js';
 import { readUrlState, goWithState } from './utils/url-state.js';
-import { getEvents, getArtists, getVenues, getCategories, getEvent, getArtist, getVenue, getVenueById, getCalls, getHelp, loadRemoteEvents, loadRemoteEvent, loadRemoteSpaces, loadRemoteArtists, loadPublishedProfiles } from './services/content.service.js';
+import { getEvents, getArchivedEvents, getArtists, getVenues, getCategories, getEvent, getArtist, getVenue, getVenueById, getCalls, getHelp, loadRemoteEvents, loadRemoteEvent, loadRemoteSpaces, loadRemoteArtists, loadPublishedProfiles } from './services/content.service.js';
 import { searchItems } from './services/search.service.js';
 import { matchesQuery } from './services/search-logic.js';
 import { getFavorites, isFavorite, toggleFavorite } from './services/favorites.service.js';
@@ -15,6 +15,8 @@ import { renderShell, renderFooter } from './components/shell.js';
 import { eventCard, artistCard, venueCard, eventImageUrl } from './components/cards.js';
 import { icon, emblem } from './components/icons.js';
 import { mapView } from './components/map.js';
+import { renderMyCalendar } from './components/my-calendar.js';
+import { eventSchedule } from './components/event-schedule.js';
 import { renderArtistsPage, renderFavoritesPage, renderMapPage, renderArtistProfile, renderVenueProfile, renderEventDetail, renderEventsPage, renderVenuesPage, renderExplorePage, mapBlock } from './components/app-pages.js';
 import { joinForm } from './components/join-form.js';
 import { renderProfilePage } from './components/profile-page.js';
@@ -41,6 +43,10 @@ const editorStyles = document.createElement('link');
 editorStyles.rel = 'stylesheet';
 editorStyles.href = new URL('./styles/profile-editor.css', import.meta.url);
 document.head.append(editorStyles);
+const calendarStyles = document.createElement('link');
+calendarStyles.rel = 'stylesheet';
+calendarStyles.href = new URL('./styles/my-calendar.css', import.meta.url);
+document.head.append(calendarStyles);
 const pickerStyles = document.createElement('link');
 pickerStyles.rel = 'stylesheet';
 pickerStyles.href = new URL('./styles/profile-picker.css', import.meta.url);
@@ -112,7 +118,8 @@ function renderExplore() {
 }
 
 function eventMatchesState(event, state) {
-  const searchable = [event.title, event.description, event.venueName, event.venueRoom, event.venueZone, ...(event.venueAliases || []), ...(event.categorySlugs || [])].filter(Boolean).join(' ');
+  const artistNames = (event.artistIds || []).map((id) => artists.find((artist) => artist.id === id)?.name).filter(Boolean);
+  const searchable = [event.title, ...artistNames, event.description, event.venueName, event.venueRoom, event.venueZone, ...(event.venueAliases || []), ...(event.categorySlugs || [])].filter(Boolean).join(' ');
   if (!matchesQuery(searchable, state.q)) return false;
   if (state.zone && event.venueZone !== state.zone) return false;
   if (state.categoria && !(event.categorySlugs || []).includes(state.categoria)) return false;
@@ -122,12 +129,13 @@ function eventMatchesState(event, state) {
 function renderEvents() {
   const state = { date: 'all', zone: '', categoria: '', ...readUrlState() };
   const isCartelera = routeForPath() === 'cartelera-cdmx' || new URLSearchParams(window.location.search).get('fuente') === CARTELERA_CDMX;
-  const listing = isCartelera ? events.filter(carteleraEventUrl) : events;
+  const dated = state.date === 'past' ? getArchivedEvents() : events;
+  const listing = isCartelera ? dated.filter(carteleraEventUrl) : dated;
   const zones = [...new Set([...(isCartelera ? [] : venues.map((venue) => venue.zone)), ...listing.map((event) => event.venueZone)].filter(Boolean))];
   renderEventsPage({
     items: listing.filter((item) => eventMatchesState(item, state)), zones, categories, state, eventCard,
     isCartelera, sourceCount: listing.length,
-    navigate: (next) => goWithState(isCartelera ? routes.carteleraCdmx : routes.eventos, next),
+    navigate: (next) => goWithState(isCartelera ? routes.carteleraCdmx : routes.eventos, { ...next, vista: new URLSearchParams(location.search).get('vista') === 'calendario' ? 'calendario' : '' }),
   });
 }
 function renderArtists() { renderArtistsPage(artists, events); }
@@ -553,7 +561,7 @@ function renderCurrentRoute() {
   }
   if (agendaOnly && ['privacidad', 'terminos', 'ayuda'].includes(route)) {
     const guide = {
-      privacidad: ['Privacidad al navegar', 'Puedes usar esta agenda sin cuenta. No hay registro, formularios de envío de datos ni inicio de sesión. Tus favoritos, preferencias y tema se guardan en este navegador. Los enlaces de fuentes, recintos o mapas abren otros sitios, con sus propias políticas. Puedes borrar tus preferencias desde los ajustes del sitio en tu navegador. GitHub Pages aloja la agenda y registra la dirección IP de visita por seguridad.'],
+      privacidad: ['Privacidad al navegar', 'Puedes usar esta agenda sin cuenta. No hay registro, formularios de envío de datos ni inicio de sesión. Tus favoritos, tu calendario personal, tus preferencias y el tema se guardan en este navegador. Los enlaces de fuentes, recintos o mapas abren otros sitios, con sus propias políticas. Puedes borrar tus preferencias desde los ajustes del sitio en tu navegador. GitHub Pages aloja la agenda y registra la dirección IP de visita por seguridad.'],
       terminos: ['Sobre esta agenda', 'Cuicoyan reúne información de fuentes públicas. Consulta la fuente oficial para confirmar los cambios de horario, acceso y disponibilidad. No vendemos boletos ni gestionamos reservas. La publicación comunitaria no está habilitada en esta edición.'],
       ayuda: ['Ayuda para usar la agenda', 'Busca por fecha, categoría o recinto y abre la ficha para ver la fuente oficial. Puedes guardar tus favoritos sin cuenta. Para confirmar o corregir datos de un evento, consulta a su organizador mediante la fuente original. Cuicoyan aún no cuenta con un canal de soporte propio.'],
     };
@@ -564,7 +572,7 @@ function renderCurrentRoute() {
     return;
   }
   switch (route) {
-    case 'home': renderHome(); break; case 'comunidad': renderCommunity(artists, venues); break; case 'explorar': renderExplore(); break; case 'cartelera-cdmx': case 'eventos': renderEvents(); break; case 'evento-detalle': renderDetail('event'); break; case 'artistas': renderArtists(); break; case 'artista-detalle': renderDetail('artist'); break; case 'foros': renderVenues(); break; case 'foro-detalle': renderDetail('venue'); break; case 'mapa': renderMap(); break; case 'favoritos': renderFavorites(); break; case 'onboarding': renderOnboarding(); break; case 'creadores': renderCreators(); break; case 'unete': renderJoin(); break; case 'invitacion': renderInvitation(); break; case 'admin': renderAdmin(); break; case 'cuenta': renderAccountPage(mountApp); break; case 'perfil': renderProfile(); break; case 'convocatorias': renderCalls(); break; case 'sobre': renderInfo('sobre'); break; case 'ayuda': renderInfo('ayuda'); break; case 'accesibilidad': renderInfo('accesibilidad'); break; case 'privacidad': renderInfo('privacidad'); break; case 'terminos': renderInfo('terminos'); break; default: renderNotFound();
+    case 'home': renderHome(); break; case 'comunidad': renderCommunity(artists, venues); break; case 'explorar': renderExplore(); break; case 'cartelera-cdmx': case 'eventos': renderEvents(); break; case 'evento-detalle': renderDetail('event'); break; case 'artistas': renderArtists(); break; case 'artista-detalle': renderDetail('artist'); break; case 'foros': renderVenues(); break; case 'foro-detalle': renderDetail('venue'); break; case 'mapa': renderMap(); break; case 'favoritos': renderFavorites(); break; case 'mi-calendario': renderMyCalendar(mountApp, getEvent, eventSchedule); break; case 'onboarding': renderOnboarding(); break; case 'creadores': renderCreators(); break; case 'unete': renderJoin(); break; case 'invitacion': renderInvitation(); break; case 'admin': renderAdmin(); break; case 'cuenta': renderAccountPage(mountApp); break; case 'perfil': renderProfile(); break; case 'convocatorias': renderCalls(); break; case 'sobre': renderInfo('sobre'); break; case 'ayuda': renderInfo('ayuda'); break; case 'accesibilidad': renderInfo('accesibilidad'); break; case 'privacidad': renderInfo('privacidad'); break; case 'terminos': renderInfo('terminos'); break; default: renderNotFound();
   }
   if (!agendaOnly) showLoginErrorNotice();
   renderFooter();

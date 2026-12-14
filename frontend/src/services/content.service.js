@@ -33,6 +33,7 @@ export function loadPublishedProfiles() {
 loadPublishedProfiles();
 
 export const getEvents = () => mergeCalendarListings(publicListings([...publishedEvents, ...events]), officialCalendar(publishedVenues).active);
+export const getArchivedEvents = () => officialCalendar(publishedVenues).events.filter((item) => item.past);
 export const getArtists = () => publicListings([...publishedArtists, ...artists]);
 export const getVenues = () => publicListings([...publishedVenues, ...venues, ...officialCalendar(publishedVenues).venues]);
 export const getCategories = () => categories;
