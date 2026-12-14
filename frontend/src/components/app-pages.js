@@ -1,3 +1,4 @@
+import { agendaOnly } from '../config/edition.js';
 import { OFFICIAL_SOURCE, CARTELERA_CDMX_URL } from '../services/official-calendar.js';
 // Pantallas con el lenguaje de los mockups: Artistas, Favoritos, Mapa y fichas (artista, espacio, evento).
 import { el, $, announce } from '../utils/dom.js';
@@ -280,8 +281,8 @@ export function renderVenueProfile(venue, { events }) {
     el('p', { text: venue.communityVenueSlug ? 'Esta ficha es informativa. El espacio también tiene un perfil en la comunidad.' : 'Esta ficha informativa no es una cuenta administrada por el recinto ni implica afiliación.' }),
     el('a', { href: venue.sourceUrl, text: 'Consultar la fuente: ' + venue.sourceCredit, attrs: { rel: 'noopener noreferrer' } }),
     el('p', { className: 'muted', text: 'Consulta de la fuente: ' + venue.sourceReviewedOn }),
-    venue.communityVenueSlug || venue.slug === 'guia-zocalo' ? null : el('p', { className: 'muted', text: 'Crea un borrador de perfil y envíalo a revisión. El equipo debe verificar la representación antes de vincularlo.' }),
-    venue.slug === 'guia-zocalo' ? null : el('a', { className: 'button secondary', href: venue.communityVenueSlug ? routes.foro(venue.communityVenueSlug) : `${routes.perfil}?tipo=foro&recinto=${encodeURIComponent(venue.slug)}`, text: venue.communityVenueSlug ? 'Ver perfil de la comunidad' : '¿Representas a este foro? Crea tu perfil' }),
+    agendaOnly || venue.communityVenueSlug || venue.slug === 'guia-zocalo' ? null : el('p', { className: 'muted', text: 'Crea un borrador de perfil y envíalo a revisión. El equipo debe verificar la representación antes de vincularlo.' }),
+    agendaOnly || venue.slug === 'guia-zocalo' ? null : el('a', { className: 'button secondary', href: venue.communityVenueSlug ? routes.foro(venue.communityVenueSlug) : `${routes.perfil}?tipo=foro&recinto=${encodeURIComponent(venue.slug)}`, text: venue.communityVenueSlug ? 'Ver perfil de la comunidad' : '¿Representas a este foro? Crea tu perfil' }),
   ]) : null;
   wrap('venue-page', [el('div', { className: 'detail-back' }, [el('a', { className: 'back-circle', href: routes.foros, attrs: { 'aria-label': 'Volver a foros' } }, [icon('back', { size: 24 })]), el('span', { text: 'Detalle del espacio' })]), hero, attribution, editorial ? null : followButton('venue', venue), editButton('foro', venue), show('about') ? el('section', { className: 'profile-block' }, [sectionTitle('flower', 'Sobre el espacio'), el('p', { className: 'profile-bio', text: d?.longBio || venue.description })]) : null, show('info') ? card : null, show('gallery') ? gallery : null, show('dates') ? el('section', { className: 'profile-block' }, [sectionTitle('flower', 'Próximas fechas', seeAll(routes.eventos)), at.length ? el('div', { className: 'event-rows' }, at.map(eventRow)) : el('p', { className: 'muted', text: 'Aún no hay fechas confirmadas.' })]) : null, profilePostsSection('foro', venue), isDemo(venue) ? demoNote('Espacio demostrativo: horarios, contacto y accesibilidad requieren una fuente aprobada.') : null]);
 }
@@ -303,7 +304,7 @@ export function renderEventDetail(item, { artists }) {
     ['pin', 'Lugar', venue ? [item.venueRoom, venue.name, venue.zone].filter(Boolean).join(' · ') : 'Sede por confirmar'],
     ['clock', 'Entrada', item.priceLabel], item.audience ? ['users', 'Público', item.audience] : null,
   ].filter(Boolean);
-  const hero = el('section', { className: `detail-hero${pictures.length ? '' : ' no-photo'}` }, [el('div', { className: 'detail-hero-art', attrs: { 'aria-hidden': 'true' } }, pictures), el('div', { className: 'detail-hero-copy' }, [el('span', { className: 'eyebrow', text: item.cancelled ? 'Evento cancelado' : official ? (item.past ? 'Fecha pasada · Fuente oficial' : 'Agenda externa · Fuente oficial') : item.isDemo === false ? 'Evento publicado' : 'Evento demostrativo' }), el('h1', { text: item.title }), el('p', { text: item.description })])]);
+  const hero = el('section', { className: `detail-hero${pictures.length ? '' : ' no-photo'}` }, [el('div', { className: 'detail-hero-art', attrs: { 'aria-hidden': 'true' } }, pictures), el('div', { className: 'detail-hero-copy' }, [el('span', { className: 'eyebrow', text: item.cancelled ? 'Evento cancelado' : official ? (item.past ? 'Fecha pasada · Fuente oficial' : 'Agenda externa · Fuente oficial') : item.isDemo === false ? 'Evento publicado' : 'Evento demostrativo' }), el('h1', { text: item.title })])]);
   const sourceBadge = carteleraBadge(item);
   const original = safeUrl(item.sourceUrl);
   const attribution = official && original ? el('section', { className: 'profile-block' }, [
@@ -319,11 +320,11 @@ export function renderEventDetail(item, { artists }) {
       ? el('p', { className: 'muted' }, ['Fuente: ', el('a', { href: original, text: item.sourceCredit, attrs: { rel: 'noopener noreferrer' } })])
       : null;
   wrap('event-page', [backLink('Regresar', routes.eventos), hero,
+    el('dl', { className: 'detail-facts' }, facts.map(([iconName, term, value]) => el('div', {}, [icon(iconName, { size: 26 }), el('dt', { text: term }), el('dd', { text: value })]))),
     sourceBadge,
     attribution,
     item.source === 'comunidad' ? eventParticipation(item) : null,
     venue?.id && venue?.slug ? el('a', { className: 'button secondary', href: routes.foro(venue.slug), text: 'Ver foro: ' + venue.name }) : null,
-    el('dl', { className: 'detail-facts' }, facts.map(([iconName, term, value]) => el('div', {}, [icon(iconName, { size: 26 }), el('dt', { text: term }), el('dd', { text: value })]))),
     el('section', { className: 'profile-block' }, [sectionTitle('flower', 'Sobre este encuentro'), el('p', { className: 'profile-bio', text: item.description }), el('div', { className: 'ev-tags' }, (item.categorySlugs || []).map((slug) => el('span', { className: 'ev-tag', dataset: { cat: slug }, text: labels[slug] || slug }))), el('div', { className: 'detail-actions' }, [favorite, venue?.id && venue.mapVisible !== false ? el('a', { className: 'button secondary', href: `${routes.mapa}?foro=${venue.slug}`, text: 'Ver en mapa' }) : official && venue ? extLink(directionsUrl(venue), 'Cómo llegar') : null])]),
     related.length ? el('section', { className: 'profile-block' }, [sectionTitle('users', 'Artistas relacionados'), el('div', { className: 'artist-list' }, related.map((artist) => el('article', { className: 'artist-row' }, [el('span', { className: 'artist-avatar' }, [avatar(artist)]), el('div', { className: 'artist-main' }, [el('h3', {}, [el('a', { href: routes.artista(artist.slug), text: artist.name })]), el('p', { className: 'artist-tags' }, [el('span', { text: artist.discipline }), el('i', { text: '•' }), el('span', { text: artist.tagline })]), el('p', { className: 'artist-bio', text: artist.bio })]), favoriteButton('artist', artist.id, artist.name)])))]) : null,
     item.source === 'comunidad' || official ? null : el('section', { className: 'profile-block detail-soon' }, [el('strong', { text: 'Acciones no disponibles aún' }), el('p', { className: 'muted', text: 'Reservar, comprar, añadir al calendario y compartir se habilitarán cuando exista un canal aprobado.' }), el('button', { className: 'button', type: 'button', disabled: true, text: 'Próximamente' })]),

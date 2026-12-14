@@ -113,6 +113,6 @@ test('Cartelera CDMX requires a reviewed individual listing, not just a CDMX eve
   assert.equal(carteleraEventUrl({ ...listing, isDemo: true }), '');
   assert.equal(carteleraEventUrl({ ...listing, contentStatus: 'pending' }), '');
   const profile = new URL(routes.carteleraCdmx, 'https://example.org');
-  assert.equal(routeForPath(profile.pathname, profile.search), 'eventos');
-  assert.equal(profile.searchParams.get('fuente'), 'cartelera-cdmx');
+  assert.equal(routeForPath(profile.pathname, profile.search), 'cartelera-cdmx');
+  assert.equal(routeForPath(routes.eventos, '?fuente=cartelera-cdmx'), 'eventos');
 });

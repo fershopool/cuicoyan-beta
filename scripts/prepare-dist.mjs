@@ -1,30 +1,72 @@
 import { cp, rm, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { openMode } from '../frontend/src/config/edition.js';
 import { fileURLToPath } from 'node:url';
+import { normalizeSiteBase, releaseRevision, stampPage } from './release-assets.mjs';
 
 const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const source = path.join(web, 'frontend');
 const dist = path.join(web, 'dist');
-await rm(dist, { recursive: true, force: true });
-await mkdir(dist, { recursive: true });
-await cp(source, dist, { recursive: true, filter: (entry) => path.basename(entry) !== '.DS_Store' && !entry.includes(`${path.sep}node_modules${path.sep}`) && !entry.endsWith(`${path.sep}dist`) });
-await materializePages(path.join(source, 'src/pages'), dist);
-await rm(path.join(dist, 'src/pages'), { recursive: true, force: true });
-const baseUrl = process.env.VITE_BASE_URL || '/cuicoyan-beta/';
+const agendaOnly = openMode(process.env.CUICOYAN_EDITION) === 'agenda';
+const baseUrl = normalizeSiteBase(process.env.VITE_BASE_URL || '/cuicoyan-beta/');
 const cuicoyanApiUrl = process.env.VITE_CUICOYAN_API_URL || '';
 const cuicoyanAllowedOrigins = process.env.VITE_CUICOYAN_ALLOWED_ORIGINS || '';
 const idpFailureGraceSeconds = Number(process.env.VITE_IDP_FAILURE_GRACE_SECONDS || 300);
-await writeFile(path.join(dist, 'src/config/site-base.js'), `export const siteBase = ${JSON.stringify(baseUrl)};\nexport const cuicoyanApiUrl = ${JSON.stringify(cuicoyanApiUrl)};\nexport const cuicoyanAllowedOrigins = ${JSON.stringify(cuicoyanAllowedOrigins)};\nexport const idpFailureGraceSeconds = ${idpFailureGraceSeconds};\n`);
-// GitHub Pages sirve 404.html en rutas sin archivo (fichas de perfiles nuevos): sus recursos deben ir con ruta absoluta.
-const home = await readFile(path.join(dist, 'index.html'), 'utf8');
-await writeFile(path.join(dist, '404.html'), home.replace(/(src|href)="\.\//g, `$1="${baseUrl}`));
-// Evita publicar el manifiesto de desarrollo de npm en el hosting estático.
+const revision = await releaseRevision(source, {
+  agendaOnly, baseUrl, cuicoyanApiUrl, cuicoyanAllowedOrigins, idpFailureGraceSeconds,
+  ref: process.env.GITHUB_SHA || '', run: process.env.GITHUB_RUN_ID || '', attempt: process.env.GITHUB_RUN_ATTEMPT || '',
+});
+const mark = { base: baseUrl, revision, agendaOnly, builtAt: Date.now() };
+const release = path.join(dist, 'r', revision);
+const copyOptions = { recursive: true, filter: (entry) => !['.DS_Store', 'node_modules', 'dist'].includes(path.basename(entry)) };
+
+await rm(dist, { recursive: true, force: true });
+await mkdir(dist, { recursive: true });
+await cp(source, dist, copyOptions);
+await materializePages(path.join(source, 'src/pages'), dist);
+await rm(path.join(dist, 'src/pages'), { recursive: true, force: true });
+await writeFile(path.join(dist, 'src/config/site-base.js'), [
+  'export const siteBase = ' + JSON.stringify(baseUrl),
+  'export const cuicoyanApiUrl = ' + JSON.stringify(cuicoyanApiUrl),
+  'export const cuicoyanAllowedOrigins = ' + JSON.stringify(cuicoyanAllowedOrigins),
+  'export const idpFailureGraceSeconds = ' + idpFailureGraceSeconds,
+  'export const assetRevision = ' + JSON.stringify(revision),
+].join(';\n') + ';\n');
+
+await writeFile(path.join(dist, 'src/config/site-edition.js'), `export const agendaOnly = ${agendaOnly};\n`);
+if (agendaOnly) {
+  await writeFile(path.join(dist, 'public/config.js'), 'window.CUICOYAN_CONFIG = {};\n');
+  const policy = "default-src 'self'; connect-src 'self'; script-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'self'";
+  for (const file of await findHtml(dist)) {
+    const html = await readFile(file, 'utf8');
+    await writeFile(file, html.replace(/<head>/i, `<head><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="referrer" content="no-referrer">`));
+  }
+}
+
+// Mantén las rutas anteriores mientras expira el HTML de la beta que aún apunta a /src/main.js.
+await mkdir(release, { recursive: true });
+await cp(path.join(dist, 'src'), path.join(release, 'src'), copyOptions);
+await cp(path.join(dist, 'public'), path.join(release, 'public'), { ...copyOptions, filter: (entry) =>
+  copyOptions.filter(entry) && !['config.js', 'release-loader.js'].includes(path.basename(entry)) });
+await writeFile(path.join(dist, 'release.json'), JSON.stringify({ revision, agendaOnly, builtAt: mark.builtAt }) + '\n');
+
+// Las rutas profundas usan el mismo arranque absoluto bajo GitHub Pages.
+await cp(path.join(dist, 'index.html'), path.join(dist, '404.html'));
 await rm(path.join(dist, 'package.json'), { force: true });
 await rm(path.join(dist, 'vite.config.js'), { force: true });
-console.log(`Cuicoyan: salida estática lista en ${dist}`);
-console.log(`Rutas HTML: ${(await findHtml(dist)).length}`);
+console.log('Cuicoyan: salida estática lista en ' + dist);
+console.log('Revisión ' + revision + ' · Rutas HTML: ' + (await findHtml(dist)).length);
 
-async function findHtml(dir) { const entries = await readdir(dir, { withFileTypes: true }); const result = []; for (const entry of entries) { const file = path.join(dir, entry.name); if (entry.isDirectory()) result.push(...await findHtml(file)); else if (entry.name.endsWith('.html')) result.push(file); } return result; }
+async function findHtml(dir) {
+  const entries = await readdir(dir, { withFileTypes: true });
+  const result = [];
+  for (const entry of entries) {
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory()) result.push(...await findHtml(file));
+    else if (entry.name.endsWith('.html')) result.push(file);
+  }
+  return result;
+}
 
 async function materializePages(pages, destinationRoot) {
   for (const page of await findHtml(pages)) {
@@ -33,13 +75,8 @@ async function materializePages(pages, destinationRoot) {
     const pageName = path.basename(relative, '.html');
     const outputDirectory = pageDirectory === 'inicio' && pageName === 'inicio' ? destinationRoot : path.join(destinationRoot, pageDirectory);
     await mkdir(outputDirectory, { recursive: true });
-    const outputPage = path.join(outputDirectory, 'index.html');
-    await cp(page, outputPage);
-    const pageHtml = await readFile(outputPage, 'utf8');
-    if (!pageHtml.includes('rel="icon"')) {
-      const relativeRoot = path.relative(outputDirectory, destinationRoot).replaceAll(path.sep, '/') || '.';
-      const icons = `<link rel="icon" href="${relativeRoot}/public/tab.ico?v=5" sizes="16x16 32x32 48x48"><link rel="icon" type="image/png" sizes="32x32" href="${relativeRoot}/public/tab-32.png?v=5"><link rel="icon" type="image/png" sizes="64x64" href="${relativeRoot}/public/tab-64.png?v=5">`;
-      await writeFile(outputPage, pageHtml.replace('</head>', `${icons}<link rel="apple-touch-icon" href="${relativeRoot}/public/apple-touch-icon.png?v=5"></head>`));
-    }
+    const pageHtml = await readFile(page, 'utf8');
+    try { await writeFile(path.join(outputDirectory, 'index.html'), stampPage(pageHtml, mark)); }
+    catch (error) { throw new Error(relative + ': ' + error.message, { cause: error }); }
   }
 }

@@ -85,8 +85,9 @@ export function eventCard(event) {
   const { date, time } = eventDateParts(event.dateLabel);
   const labels = Object.fromEntries(getCategories().map((category) => [category.slug, category.label]));
   const description = (event.description || '').replace(/^Contenido de demostración:\s*/i, '').replace(/^./, (c) => c.toUpperCase());
-  return el('article', { className: 'ev-card', dataset: { tone: eventTones[event.categorySlugs?.[0]] || 'rose', ...(eventArtKeys[event.slug] ? {} : { photo: '' }) } }, [
-    el('div', { className: 'ev-art', attrs: { 'aria-hidden': 'true' } }, eventArt(event)),
+  const art = eventArt(event);
+  return el('article', { className: 'ev-card', dataset: { tone: eventTones[event.categorySlugs?.[0]] || 'rose', artwork: art.length ? 'yes' : 'no', ...(art.length && !eventArtKeys[event.slug] ? { photo: '' } : {} ) } }, [
+    art.length ? el('div', { className: 'ev-art', attrs: { 'aria-hidden': 'true' } }, art) : null,
     el('div', { className: 'ev-date' }, [icon('calendar', { size: 40, className: 'ev-cal', strokeWidth: 1.5 }), el('div', {}, [el('strong', { text: date }), time ? el('span', { text: time }) : null])]),
     el('h3', { className: 'ev-title' }, [el('a', { href: routes.evento(event.slug), text: event.title })]),
     el('p', { className: 'ev-desc', text: description }),

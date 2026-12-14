@@ -1,3 +1,4 @@
+import { agendaOnly } from '../config/edition.js';
 import { socialAvailable, isMissingSocialSchema } from '../services/social-readiness.service.js';
 import { postInteractions } from './social-account.js';
 import { el, announce } from '../utils/dom.js';
@@ -160,6 +161,7 @@ export function communityStories(artists, venues, { fromHome = true } = {}) {
 }
 
 export function profilePostsSection(kind, item) {
+  if (agendaOnly) return null;
   const id = item.id?.replace(/^sb-/, '');
   if (item.isDemo || !isUuid(id)) return null;
   const args = { author: { kind, id } };
