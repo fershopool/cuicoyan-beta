@@ -37,6 +37,7 @@ export function renderShell(routeKey) {
     ['Artistas', routes.artistas, 'artistas', 'users'],
     ['Mapa', routes.mapa, 'mapa', 'map'],
     ['Favoritos', routes.favoritos, 'favoritos', 'heart'],
+    ['Mi calendario', routes.miCalendario, 'mi-calendario', 'calendar'],
   ];
   // Acceso a la cuenta en móvil: el botón del encabezado está oculto en pantallas chicas. Sin Supabase configurado no aparece.
   if (isConfigured()) dockItems.push(['Mi cuenta', routes.cuenta, 'cuenta', 'user']);
@@ -159,7 +160,7 @@ export function renderFooter() {
       el('div', { className: 'footer-grid' }, [
         el('div', { className: 'prose' }, [el('a', { className: 'brand', href: routes.home }, [el('img', { src: relativeAsset('public/cuicoyan-logo.png'), alt: '' }), el('span', { className: 'brand-copy' }, [el('strong', { className: 'brand-name', text: 'Cuicoyan' }), el('small', { className: 'brand-tagline', text: 'Donde la ciudad encuentra su escenario.' })])]), el('p', { className: 'muted', text: 'Una guía para encontrar cultura viva cerca de ti.' }), el('p', { className: 'demo-label', text: agendaOnly ? 'Agenda pública' : 'Versión beta' })]),
         el('nav', { attrs: { 'aria-label': 'Descubrimiento' } }, [el('strong', { text: 'Descubre' }), el('a', { href: routes.explorar, text: 'Explorar' }), el('a', { href: routes.eventos, text: 'Eventos' }), el('a', { href: routes.artistas, text: 'Artistas' }), el('a', { href: routes.foros, text: 'Foros' }), el('a', { href: routes.mapa, text: 'Mapa cultural' })]),
-        el('nav', { attrs: { 'aria-label': 'Participación' } }, [el('strong', { text: 'Participa' }), agendaOnly ? null : el('a', { href: routes.creadores, text: 'Para creadores' }), agendaOnly ? null : el('a', { href: routes.unete, text: 'Únete' }), agendaOnly ? null : el('a', { href: routes.convocatorias, text: 'Convocatorias' }), el('a', { href: routes.favoritos, text: 'Favoritos' })]),
+        el('nav', { attrs: { 'aria-label': 'Participación' } }, [el('strong', { text: 'Participa' }), agendaOnly ? null : el('a', { href: routes.creadores, text: 'Para creadores' }), agendaOnly ? null : el('a', { href: routes.unete, text: 'Únete' }), agendaOnly ? null : el('a', { href: routes.convocatorias, text: 'Convocatorias' }), el('a', { href: routes.favoritos, text: 'Favoritos' }), el('a', { href: routes.miCalendario, text: 'Mi calendario' })]),
         el('nav', { attrs: { 'aria-label': 'Información' } }, [el('strong', { text: 'Cuicoyan' }), el('a', { href: routes.sobre, text: 'Sobre Cuicoyan' }), el('a', { href: routes.ayuda, text: 'Ayuda' }), el('a', { href: routes.accesibilidad, text: 'Accesibilidad' }), el('a', { href: routes.privacidad, text: 'Privacidad' }), el('a', { href: routes.terminos, text: 'Términos' })]),
       ]),
       el('div', { className: 'footer-bottom' }, [el('span', { text: agendaOnly ? 'Consulta siempre los horarios y el acceso en la fuente original.' : 'Contenido demostrativo: verifica datos, derechos y canales antes de publicar.' }), ollin ? el('a', { href: ollin, text: 'Conoce a Ollin', attrs: { target: '_blank', rel: 'noopener noreferrer' } }) : null]),

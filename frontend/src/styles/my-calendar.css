@@ -1,0 +1,10 @@
+.my-calendar .page-heading, .my-calendar-list, .my-calendar-tabs { display: grid; gap: .75rem; }
+.my-calendar .page-heading { margin-block: .5rem 1.5rem; }
+.my-calendar-tabs, .my-calendar-controls { display: flex; gap: .65rem; align-items: center; flex-wrap: wrap; }
+.my-calendar-tabs { margin-block: 1rem; }
+.my-calendar-controls { margin-block: .75rem; }
+.my-calendar-tabs [aria-pressed="true"], .my-calendar-controls [aria-pressed="true"] { outline: 2px solid var(--primary); outline-offset: 1px; font-weight: 800; }
+.my-calendar-item { padding: 1rem; border: 1px solid var(--border); background: var(--surface); border-radius: .8rem; }
+.my-calendar-item > p { margin: .5rem 0; }
+
+.my-calendar-links { display: flex; flex-wrap: wrap; column-gap: 1.2rem; row-gap: .4rem; }

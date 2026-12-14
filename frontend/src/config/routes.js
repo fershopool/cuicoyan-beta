@@ -14,7 +14,7 @@ export function withBase(path) {
 export const routes = {
   comunidad: withBase('/comunidad/'), publicacion: (id) => `${withBase('/comunidad/')}?publicacion=${encodeURIComponent(id)}`,
   carteleraCdmx: withBase('/cartelera-cdmx/'), home: withBase('/'), explorar: withBase('/explorar/'), eventos: withBase('/eventos/'), artistas: withBase('/artistas/'), foros: withBase('/foros/'), mapa: withBase('/mapa/'),
-  favoritos: withBase('/favoritos/'), onboarding: withBase('/onboarding/intereses/'), creadores: withBase('/para-creadores/'), unete: withBase('/unete/'),
+  miCalendario: withBase('/mi-calendario/'), favoritos: withBase('/favoritos/'), onboarding: withBase('/onboarding/intereses/'), creadores: withBase('/para-creadores/'), unete: withBase('/unete/'),
   convocatorias: withBase('/convocatorias/'), sobre: withBase('/sobre-cuicoyan/'), ayuda: withBase('/ayuda/'), accesibilidad: withBase('/accesibilidad/'),
   privacidad: withBase('/privacidad/'), terminos: withBase('/terminos/'), invitacion: withBase('/invitacion/'), admin: withBase('/admin/'), perfil: withBase('/perfil/'), cuenta: withBase('/cuenta/'), evento: (slug) => /^evento-/i.test(slug) && eventUuid.test(slug.slice(7)) ? withBase('/eventos/') + '?evento=' + slug.slice(7) : officialEventSlug.test(slug) ? withBase('/eventos/') + '?evento=' + slug : withBase(`/eventos/${slug}/`), artista: (slug) => withBase(`/artistas/${slug}/`), foro: (slug) => officialVenueSlug.test(slug) ? withBase('/foros/') + '?foro=' + slug : withBase(`/foros/${slug}/`),
 };
@@ -51,5 +51,5 @@ export function routeForPath(pathname = window.location.pathname, search = curre
   if (clean.startsWith('/artistas/') && clean !== '/artistas') return 'artista-detalle';
   if (clean === '/foros' && venueSlug(pathname, search)) return 'foro-detalle';
   if (clean.startsWith('/foros/') && clean !== '/foros') return 'foro-detalle';
-  return ({'/cartelera-cdmx':'cartelera-cdmx','/comunidad':'comunidad','/explorar':'explorar','/eventos':'eventos','/artistas':'artistas','/foros':'foros','/mapa':'mapa','/favoritos':'favoritos','/onboarding/intereses':'onboarding','/para-creadores':'creadores','/unete':'unete','/convocatorias':'convocatorias','/sobre-cuicoyan':'sobre','/ayuda':'ayuda','/accesibilidad':'accesibilidad','/privacidad':'privacidad','/terminos':'terminos','/invitacion':'invitacion','/admin':'admin','/perfil':'perfil','/cuenta':'cuenta'})[clean] || 'not-found';
+  return ({'/cartelera-cdmx':'cartelera-cdmx','/comunidad':'comunidad','/explorar':'explorar','/eventos':'eventos','/artistas':'artistas','/foros':'foros','/mapa':'mapa','/favoritos':'favoritos','/mi-calendario':'mi-calendario','/onboarding/intereses':'onboarding','/para-creadores':'creadores','/unete':'unete','/convocatorias':'convocatorias','/sobre-cuicoyan':'sobre','/ayuda':'ayuda','/accesibilidad':'accesibilidad','/privacidad':'privacidad','/terminos':'terminos','/invitacion':'invitacion','/admin':'admin','/perfil':'perfil','/cuenta':'cuenta'})[clean] || 'not-found';
 }
