@@ -8,6 +8,10 @@ import { displayNameFrom, avatarFrom } from '../services/supabase-logic.js';
 import { isAdmin, listPending, decide } from '../services/profiles-admin.service.js';
 import { NOTE_MAX, validateDecision, summaryFields, canPreview, formatDate } from '../services/profiles-admin-logic.js';
 import { listMine } from '../services/profiles-remote.service.js';
+import { moderationSections } from './moderation-panel.js';
+import { deleteMyAccount } from '../services/account-deletion.service.js';
+import { deletionConfirmed, DELETE_CONFIRM_WORD } from '../services/moderation-logic.js';
+import { CONTACT_EMAIL } from '../config/contact.js';
 import { getEvent, getEvents, getArtist, getArtistById, getVenue, getVenueById } from '../services/content.service.js';
 import { kindTitle, statusBadge, profileQuery, createState, favoriteTitle, favoritesNotice } from '../services/account-logic.js';
 
@@ -38,7 +42,7 @@ async function paint(body) {
   }
   const profile = await fetchProfile(session.user.id).catch(() => null);
   const admin = await isAdmin(); // sin admin no existe la sección y no se consulta la lista
-  body.replaceChildren(page([profileForm(session, profile), profilesSection(), ...(admin ? [reviewSection()] : []), favoritesSection({ configured: true, signedIn: true })]));
+  body.replaceChildren(page([profileForm(session, profile), profilesSection(), ...(admin ? [reviewSection(), ...moderationSections()] : []), favoritesSection({ configured: true, signedIn: true }), deleteAccountSection()]));
 }
 
 function signIn() {
@@ -160,6 +164,8 @@ function profileCard(profile) {
       el('span', { className: 'account-badge', dataset: { tone: badge.tone }, text: badge.label }),
     ]),
     profile.reviewNote ? el('p', { className: 'account-profile-note', text: `Nota de revisión: ${profile.reviewNote}` }) : null,
+    profile.pendingChange?.status === 'pending' ? el('p', { className: 'muted', text: 'Tienes cambios en revisión. Mientras tanto se ve la versión publicada.' }) : null,
+    profile.pendingChange?.status === 'rejected' ? el('p', { className: 'account-profile-note', text: `No aprobamos tus últimos cambios: ${profile.pendingChange.reviewNote || 'sin nota'}` }) : null,
     el('a', { className: 'button secondary account-profile-edit', href: `${routes.perfil}${profileQuery(profile.kind, profile.id)}`, text: 'Editar' }),
   ]);
 }
@@ -265,6 +271,15 @@ function reviewCard(row, reload) {
     details.push(reviewRow('Web', el('a', { href: summary.website, text: summary.website, attrs: { target: '_blank', rel: 'noopener noreferrer' } })));
   }
 
+  const photos = [[row.avatarUrl, 'Foto de perfil'], [row.coverUrl, 'Portada']].filter(([url]) => url);
+  const gallery = Array.isArray(row.data?.gallery) ? row.data.gallery.filter((src) => typeof src === 'string' && src.startsWith('https://')) : [];
+  if (photos.length || gallery.length) {
+    details.push(reviewRow('Fotos', el('div', { className: 'admin-review-gallery' }, [
+      ...photos.map(([url, label]) => el('img', { className: 'admin-review-photo', src: url, alt: `${label} de ${name}`, loading: 'lazy', attrs: { referrerpolicy: 'no-referrer' } })),
+      ...gallery.map((src, i) => el('img', { className: 'admin-review-photo', src, alt: `Foto ${i + 1} de la galería de ${name}`, loading: 'lazy', attrs: { referrerpolicy: 'no-referrer' } })),
+    ])));
+  }
+
   const previewHref = canPreview(row) ? (row.kind === 'artista' ? routes.artista(row.slug) : routes.foro(row.slug)) : null;
 
   return el('article', { className: 'admin-review-card' }, [
@@ -287,5 +302,42 @@ function reviewRow(label, value) {
   return el('div', { className: 'admin-review-row' }, [
     el('dt', { text: label }),
     el('dd', {}, [value]),
+  ]);
+}
+
+// Borrar la cuenta: fotos, perfiles, eventos, historias, favoritos y la cuenta de acceso. No se puede deshacer.
+function deleteAccountSection() {
+  const input = el('input', { id: 'delete-confirm', type: 'text', maxLength: 20, attrs: { autocomplete: 'off', autocapitalize: 'characters' } });
+  const status = el('p', { className: 'muted', attrs: { role: 'status' } });
+  const button = el('button', { className: 'button danger', type: 'submit', text: 'Borrar mi cuenta para siempre' });
+  const form = el('form', {
+    className: 'account-form account-delete-form',
+    onsubmit: async (event) => {
+      event.preventDefault();
+      if (!deletionConfirmed(input.value)) { status.textContent = `Escribe ${DELETE_CONFIRM_WORD} para confirmar.`; input.focus(); return; }
+      if (!window.confirm('Se borrarán tu cuenta, tus perfiles, eventos, historias, fotos y favoritos. No se puede deshacer. ¿Continuar?')) return;
+      button.disabled = true;
+      status.textContent = 'Borrando tus fotos y tu cuenta…';
+      try {
+        await deleteMyAccount();
+        announce('Tu cuenta se borró');
+        form.replaceWith(el('p', { attrs: { role: 'status' }, text: 'Tu cuenta y todo lo que publicaste se borraron. Gracias por haber sido parte de Cuicoyan.' }));
+        window.setTimeout(() => { window.location.href = routes.home; }, 4000);
+      } catch (error) {
+        console.error('borrar cuenta', error);
+        status.textContent = `No pudimos borrar tu cuenta. Inténtalo de nuevo o escríbenos a ${CONTACT_EMAIL}.`;
+        button.disabled = false;
+      }
+    },
+  }, [
+    el('p', { text: 'Se borran tu cuenta, tus perfiles de artista y foro, tus eventos, historias, fotos y favoritos. Los reportes que hayas enviado se conservan sin tu nombre. No se puede deshacer.' }),
+    el('label', { htmlFor: 'delete-confirm', text: `Escribe ${DELETE_CONFIRM_WORD} para confirmar` }),
+    input,
+    button,
+    status,
+  ]);
+  return el('section', { className: 'section-block account-delete', attrs: { 'aria-labelledby': 'account-delete-title' } }, [
+    el('h2', { id: 'account-delete-title', text: 'Borrar mi cuenta' }),
+    form,
   ]);
 }

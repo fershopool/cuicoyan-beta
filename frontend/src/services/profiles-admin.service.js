@@ -2,7 +2,7 @@
 import { getClient } from './supabase.service.js';
 import { tableFor, buildPendingList, validateDecision, LIST_LIMIT } from './profiles-admin-logic.js';
 
-const COLUMNS = 'id, owner_id, slug, name, status, data, review_note, submitted_at, published_at';
+const COLUMNS = 'id, owner_id, slug, name, status, data, avatar_path, cover_path, review_note, submitted_at, published_at';
 
 // rpc public.is_admin(). Cualquier error o falta de configuración cuenta como no admin.
 export async function isAdmin() {
@@ -25,7 +25,9 @@ export async function listPending() {
   const [artists, venues] = await Promise.all([pendingOf('artist_profiles'), pendingOf('venue_profiles')]);
   if (artists.error) throw artists.error;
   if (venues.error) throw venues.error;
-  return buildPendingList(artists.data || [], venues.data || []);
+  const mediaUrl = (path) => (path ? sb.storage.from('profile-media').getPublicUrl(path).data?.publicUrl || '' : '');
+  // La admin ve las fotos antes de aprobar (el bucket es público por URL; la ruta solo la conoce la base).
+  return buildPendingList(artists.data || [], venues.data || []).map((row) => ({ ...row, avatarUrl: mediaUrl(row.avatar_path), coverUrl: mediaUrl(row.cover_path) }));
 }
 
 // Aprueba (published) o rechaza (rejected) un perfil pendiente. Solo cambia status y review_note.

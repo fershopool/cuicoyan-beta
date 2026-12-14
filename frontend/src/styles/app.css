@@ -585,6 +585,15 @@ h3 { font-weight: 700; letter-spacing: -.025em; }
 .admin-review-form textarea { font: inherit; font-size: 1rem; width: 100%; padding: .6rem .75rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: inherit; resize: vertical; }
 .admin-review-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .admin-review-message { margin: 0; }
+/* Fotos en revisión, cambios propuestos, reportar y borrar cuenta */
+.admin-review-photo { width: 120px; height: 120px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); }
+.admin-review-gallery { display: flex; flex-wrap: wrap; gap: .5rem; }
+.admin-review-row del { opacity: .7; }
+.admin-review-row ins { text-decoration: none; font-weight: 600; }
+.report-row { justify-content: flex-end; }
+.report-button { font-size: .9rem; }
+.account-delete { border-top: 1px solid var(--border); padding-top: 1rem; }
+.button.danger { background: #a3221a; border-color: #a3221a; color: #fff; }
 @media (max-width: 620px) {
   .admin-review-actions .button { width: 100%; }
   .admin-review-card > .button { width: 100%; }

@@ -1,7 +1,7 @@
 // Perfiles de artista y foro en Supabase (public.artist_profiles / public.venue_profiles y bucket profile-media).
 // RLS limita todo al dueño; el servicio solo arma las consultas. Lógica pura en profiles-logic.js.
 import { getClient, getSession, onAuthChange } from './supabase.service.js';
-import { kindConfig, makeSlug, fromRow, toRowFields, validateImage, storagePath, canCreate, BUCKET } from './profiles-logic.js';
+import { kindConfig, makeSlug, fromRow, changeFromRow, toRowFields, validateImage, storagePath, canCreate, BUCKET } from './profiles-logic.js';
 
 async function client() {
   const sb = await getClient();
@@ -16,13 +16,48 @@ async function ownerId(sb) {
   return uid;
 }
 
+const changeColumn = (kind) => (kind === 'foro' ? 'venue_id' : 'artist_id');
+
+// Cambios propuestos (en revisión o rechazados) de la cuenta, por id de perfil. Sin la tabla aún, vacío.
+async function myChanges(sb, kind, uid) {
+  const { data, error } = await sb.from('profile_changes').select('*').eq('owner_id', uid).not(changeColumn(kind), 'is', null);
+  if (error) return new Map();
+  return new Map((data || []).map((row) => [row[changeColumn(kind)], changeFromRow(row)]));
+}
+
 export async function listMine(kind) {
   const { table } = kindConfig(kind);
   const sb = await client();
+  const uid = await ownerId(sb);
   // La RLS también deja leer los publicados ajenos: aquí solo los propios.
-  const { data, error } = await sb.from(table).select('*').eq('owner_id', await ownerId(sb)).order('created_at', { ascending: true });
+  const [{ data, error }, changes] = await Promise.all([
+    sb.from(table).select('*').eq('owner_id', uid).order('created_at', { ascending: true }),
+    myChanges(sb, kind, uid),
+  ]);
   if (error) throw error;
-  return (data || []).map(fromRow);
+  return (data || []).map((row) => ({ ...fromRow(row), pendingChange: changes.get(row.id) || null }));
+}
+
+// Propone cambios a un perfil publicado. El sitio sigue mostrando la versión aprobada hasta que una admin decida.
+export async function proposeChanges(kind, id, { name, data, avatar_path, cover_path }) {
+  const sb = await client();
+  const fields = toRowFields({ name, data, avatarPath: avatar_path ?? null, coverPath: cover_path ?? null });
+  const column = changeColumn(kind);
+  const { data: existing, error: readError } = await sb.from('profile_changes').select('id').eq(column, id).maybeSingle();
+  if (readError) throw readError;
+  const query = existing
+    ? sb.from('profile_changes').update(fields).eq('id', existing.id)
+    : sb.from('profile_changes').insert({ ...fields, [column]: id });
+  const { data: saved, error } = await query.select('*').single();
+  if (error) throw error;
+  return changeFromRow(saved);
+}
+
+// Descarta la propuesta de cambios: el perfil se queda como está publicado.
+export async function discardChanges(kind, id) {
+  const sb = await client();
+  const { error } = await sb.from('profile_changes').delete().eq(changeColumn(kind), id);
+  if (error) throw error;
 }
 
 export async function getMine(kind, id) {
@@ -60,19 +95,20 @@ export async function saveProfile(kind, id, { name, data, avatar_path, cover_pat
 export async function submitForReview(kind, id) {
   const { table } = kindConfig(kind);
   const sb = await client();
-  const { data, error } = await sb.from(table).update({ status: 'pending', submitted_at: new Date().toISOString() }).eq('id', id).select('id');
+  const { data, error } = await sb.from(table).update({ status: 'pending' }).eq('id', id).select('id');
   if (error) throw error;
   if (!data?.length) throw new Error('perfil-no-encontrado');
 }
 
 // Sube un Blob al bucket y devuelve su ruta (la que se guarda en avatar_path / cover_path).
+// Nunca sobrescribe: una foto aprobada no se puede cambiar sin pasar por revisión (nombre nuevo en cada subida).
 export async function uploadImage(kind, profileId, blob, filename) {
   const problem = validateImage({ type: blob?.type, size: blob?.size });
   if (problem) throw new Error(problem);
   const sb = await client();
   const uid = await ownerId(sb);
   const path = storagePath(uid, kind, profileId, filename);
-  const { error } = await sb.storage.from(BUCKET).upload(path, blob, { contentType: blob.type, upsert: true, cacheControl: '3600' });
+  const { error } = await sb.storage.from(BUCKET).upload(path, blob, { contentType: blob.type, upsert: false, cacheControl: '3600' });
   if (error) throw error;
   return path;
 }

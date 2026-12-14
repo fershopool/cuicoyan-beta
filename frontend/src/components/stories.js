@@ -6,6 +6,7 @@ import { avatar } from './cards.js';
 import { readImage } from './profile-kit.js';
 import { loadStories, myStoryAccess, createStory, deleteStory } from '../services/stories.service.js';
 import { CAPTION_MAX } from '../services/stories-logic.js';
+import { openReport } from './report-button.js';
 
 export function openDialog(className, label, children) {
   const dialog = el('dialog', { className: `story-dialog ${className}`, attrs: { 'aria-label': label } }, [
@@ -29,10 +30,11 @@ function view(item, href, stories, canDelete, refresh) {
     try { await deleteStory(stories[index].id); dialog.close(); announce('Historia eliminada'); refresh(); }
     catch { caption.textContent = 'No pudimos eliminar la historia. Inténtalo de nuevo.'; }
   } });
+  const report = el('button', { type: 'button', className: 'button ghost', text: 'Reportar', onclick: () => { const { id } = stories[index]; dialog.close(); openReport({ itemType: 'historia', itemId: id }, `la historia de ${item.name}`); } });
   const dialog = openDialog('story-viewer', `Historias de ${item.name}`, [
     el('header', {}, [el('a', { href, text: item.name }), position]),
     image, caption,
-    el('div', { className: 'story-nav' }, [el('button', { type: 'button', className: 'button secondary', text: 'Anterior', onclick: () => move(-1) }), canDelete ? remove : null, el('button', { type: 'button', className: 'button', text: 'Siguiente', onclick: () => move(1) })]),
+    el('div', { className: 'story-nav' }, [el('button', { type: 'button', className: 'button secondary', text: 'Anterior', onclick: () => move(-1) }), canDelete ? remove : null, report, el('button', { type: 'button', className: 'button', text: 'Siguiente', onclick: () => move(1) })]),
   ]);
   image.addEventListener('click', () => move(1));
   paint();
@@ -44,7 +46,7 @@ function compose(kind, profiles, refresh) {
   const caption = el('input', { id: 'story-caption', type: 'text', maxLength: CAPTION_MAX, placeholder: 'Texto opcional' });
   const preview = el('img', { className: 'story-image', alt: 'Vista previa de tu historia', hidden: true });
   const message = el('p', { className: 'form-error', attrs: { role: 'alert' } });
-  const submit = el('button', { type: 'submit', className: 'button', text: 'Publicar historia' });
+  const submit = el('button', { type: 'submit', className: 'button', text: 'Enviar historia' });
   let picked = '';
   file.addEventListener('change', async () => {
     message.textContent = ''; picked = ''; preview.hidden = true;
@@ -53,7 +55,7 @@ function compose(kind, profiles, refresh) {
   });
   const field = (label, control) => el('div', { className: 'pe-field' }, [el('label', { htmlFor: control.id, text: label }), control]);
   const form = el('form', { className: 'pe-form' }, [profiles.length > 1 ? field('Publicar como', select) : null, field('Foto', file), preview, field('Texto', caption), message, submit]);
-  const dialog = openDialog('story-compose', 'Nueva historia', [el('h2', { text: 'Nueva historia' }), el('p', { className: 'muted', text: 'Se ve durante 24 horas.' }), form]);
+  const dialog = openDialog('story-compose', 'Nueva historia', [el('h2', { text: 'Nueva historia' }), el('p', { className: 'muted', text: 'La revisamos antes de publicarla. Se ve durante 24 horas desde que la aprobamos.' }), form]);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!picked) { message.textContent = 'Elige una foto.'; return; }
@@ -61,7 +63,7 @@ function compose(kind, profiles, refresh) {
     try {
       const blob = await (await fetch(picked)).blob();
       await createStory(kind, select.value || profiles[0].id, blob, caption.value);
-      dialog.close(); announce('Historia publicada'); refresh();
+      dialog.close(); announce('Historia enviada a revisión'); refresh();
     } catch (error) {
       console.error('publicar historia', error);
       message.textContent = `No pudimos publicar la historia (${String(error?.message || 'sin detalle').slice(0, 120)}).`;

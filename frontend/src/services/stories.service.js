@@ -9,7 +9,7 @@ export async function loadStories(kind) {
   try {
     const sb = await getClient();
     if (!sb) return new Map();
-    const { data, error } = await sb.from('stories').select('id,artist_id,venue_id,image_path,caption,created_at,expires_at').gt('expires_at', new Date().toISOString()).limit(300);
+    const { data, error } = await sb.from('stories').select('id,artist_id,venue_id,image_path,caption,created_at,expires_at').eq('status', 'published').gt('expires_at', new Date().toISOString()).limit(300);
     if (error) return new Map();
     return groupStories(data, kind, (path) => (safeMediaPath(path) ? sb.storage.from(BUCKET).getPublicUrl(path).data?.publicUrl || '' : ''));
   } catch { return new Map(); }

@@ -3,8 +3,8 @@ import { el, announce } from '../utils/dom.js';
 import { routes } from '../config/routes.js';
 import { isConfigured, getSession, signInWithGoogle, signOut } from '../services/supabase.service.js';
 import { clearFavorites, endFavoritesSession } from '../services/favorites.service.js';
-import { listMine, createProfile, saveProfile, submitForReview, uploadImage, publicUrl } from '../services/profiles-remote.service.js';
-import { STATUS_LABELS, MAX_PER_KIND, canSubmit, canCreate, imageFileName } from '../services/profiles-logic.js';
+import { listMine, createProfile, saveProfile, proposeChanges, discardChanges, submitForReview, uploadImage, publicUrl } from '../services/profiles-remote.service.js';
+import { STATUS_LABELS, MAX_PER_KIND, canSubmit, canCreate, imageFileName, editableContent, editsNeedReview } from '../services/profiles-logic.js';
 import { defaultDraft, normalizeDraft, getDraft } from '../services/profile-draft.service.js';
 import { renderKindPicker } from './profile-kind-picker.js';
 import { renderProfileEditor } from './profile-editor.js';
@@ -110,29 +110,37 @@ function createMessage(error, kind) {
 // Editor del perfil elegido. `saved` = lo que está en la base; `working` = respaldo local no enviado.
 async function editorPage(kind, profile, mount) {
   const id = profile.id;
+  // Perfil publicado con cambios propuestos: el editor muestra la propuesta, no la versión publicada.
+  const content = editableContent(profile);
   const record = kind === 'foro'
-    ? { slug: id, name: profile.name, description: '', categories: [], zone: '', address: '' }
-    : { slug: id, name: profile.name, bio: '', longBio: '', discipline: '', tagline: '', website: '', email: '', categorySlugs: [] };
-  const saved = normalizeDraft(kind, record, profile.data);
+    ? { slug: id, name: content.name, description: '', categories: [], zone: '', address: '' }
+    : { slug: id, name: content.name, bio: '', longBio: '', discipline: '', tagline: '', website: '', email: '', categorySlugs: [] };
+  const saved = normalizeDraft(kind, record, content.data);
   // Las imágenes no viajan en `data`: se muestran desde su ruta en el bucket.
-  if (profile.coverPath) saved.cover.image = await publicUrl(profile.coverPath);
-  if (profile.avatarPath) saved.avatar.image = await publicUrl(profile.avatarPath);
+  if (content.coverPath) saved.cover.image = await publicUrl(content.coverPath);
+  if (content.avatarPath) saved.avatar.image = await publicUrl(content.avatarPath);
   const working = getDraft(kind, id, record);
 
   const save = async (draft) => {
     try {
-      const coverPath = await imagePath(kind, id, 'cover', draft.cover.image, profile.coverPath);
-      const avatarPath = await imagePath(kind, id, 'avatar', draft.avatar.image, profile.avatarPath);
+      const coverPath = await imagePath(kind, id, 'cover', draft.cover.image, content.coverPath);
+      const avatarPath = await imagePath(kind, id, 'avatar', draft.avatar.image, content.avatarPath);
       // La galería (foros) se sube al bucket y en `data` queda su URL: en base64 no cabe en la columna.
       for (const [i, src] of (draft.gallery || []).entries()) {
         if (src.startsWith('data:')) draft.gallery[i] = await publicUrl(await imagePath(kind, id, `gallery-${i}`, src));
       }
       const data = { ...draft, cover: { ...draft.cover, image: '' }, avatar: { ...draft.avatar, image: '' } };
-      await saveProfile(kind, id, { name: draft.name, data, avatar_path: avatarPath, cover_path: coverPath });
+      const fields = { name: draft.name, data, avatar_path: avatarPath, cover_path: coverPath };
+      if (editsNeedReview(profile.status)) {
+        profile.pendingChange = await proposeChanges(kind, id, fields);
+        announce('Cambios enviados a revisión. Mientras tanto se ve la versión publicada.');
+      } else {
+        await saveProfile(kind, id, fields);
+      }
       // La imagen ya subida queda como URL: el siguiente guardado no la vuelve a subir.
       if (avatarPath) draft.avatar.image = await publicUrl(avatarPath);
       if (coverPath) draft.cover.image = await publicUrl(coverPath);
-      Object.assign(profile, { name: draft.name, avatarPath, coverPath });
+      Object.assign(content, { name: draft.name, avatarPath, coverPath });
     } catch (failure) {
       if (profile.status === 'pending') throw new Error('Tu perfil está en revisión y no admite cambios por ahora.');
       throw new Error(saveMessage(failure));
@@ -149,7 +157,12 @@ async function editorPage(kind, profile, mount) {
     catch { announce('No pudimos enviar tu perfil. Inténtalo de nuevo.'); return; }
     renderProfilePage(mount);
   };
-  const note = statusBanner(profile, Boolean(working), submit);
+  const discard = async () => {
+    if (!window.confirm('¿Descartar los cambios propuestos? Tu perfil se queda como está publicado.')) return;
+    try { await discardChanges(kind, id); announce('Cambios descartados'); renderProfilePage(mount); }
+    catch { announce('No pudimos descartar los cambios. Inténtalo de nuevo.'); }
+  };
+  const note = statusBanner(profile, Boolean(working), submit, discard);
   const switcher = el('p', { className: 'profile-kind-switch' }, [el('a', { href: routes.perfil, text: 'Cambiar tipo de perfil' })]);
   const args = { saved, working, note, switcher, onRemoteSave: save };
   if (kind === 'foro') return renderVenueEditor({ venue: record, ...args });
@@ -183,11 +196,17 @@ function saveMessage(failure) {
   return 'No pudimos guardar en la base de datos.';
 }
 
-function statusBanner(profile, hasWorking, onSubmit) {
+function statusBanner(profile, hasWorking, onSubmit, onDiscard) {
   const children = [el('p', {}, [el('strong', { text: `Estado: ${STATUS_LABELS[profile.status] || profile.status}` })])];
   if (profile.status === 'rejected' && profile.reviewNote) children.push(el('p', { text: `Motivo de la revisión: ${profile.reviewNote}` }));
   if (profile.status === 'pending') children.push(el('p', { className: 'muted', text: 'Tu perfil está en revisión antes de publicarse. Hasta que se apruebe o rechace no se pueden guardar cambios (salvo administradoras).' }));
-  if (profile.status === 'published') children.push(el('p', { className: 'muted', text: 'Tu perfil está publicado: los cambios que guardes se ven de inmediato.' }));
+  if (profile.status === 'published') {
+    const change = profile.pendingChange;
+    children.push(el('p', { className: 'muted', text: 'Tu perfil está publicado. Los cambios que guardes pasan a revisión y, mientras tanto, se sigue viendo la versión aprobada.' }));
+    if (change?.status === 'pending') children.push(el('p', { text: 'Tienes cambios en revisión. Aquí ves tu propuesta; puedes seguir ajustándola.' }));
+    if (change?.status === 'rejected') children.push(el('p', { text: `No aprobamos tus últimos cambios. Motivo: ${change.reviewNote || 'sin nota'}. Corrígelos y guarda de nuevo para reenviarlos.` }));
+    if (change) children.push(el('button', { className: 'button ghost', type: 'button', text: 'Descartar cambios propuestos', onclick: onDiscard }));
+  }
   if (hasWorking) children.push(el('p', { className: 'muted', text: 'Tienes cambios que no llegaron a la base. Se guardaron en este navegador; guarda de nuevo para enviarlos.' }));
   if (canSubmit(profile.status)) children.push(el('button', { className: 'button secondary', type: 'button', text: 'Enviar a revisión', onclick: onSubmit }));
   return el('section', { className: 'notice profile-status', attrs: { role: 'status' } }, children);

@@ -10,6 +10,7 @@ import { publicUrl } from '../services/profiles-remote.service.js';
 import { STATUS_LABELS, MAX_PER_KIND } from '../services/profiles-logic.js';
 import { suggestCategories } from '../services/search-logic.js';
 import { listProfileEvents, createEvent, deleteEvent } from '../services/events.service.js';
+import { contentStatusLabel } from '../services/moderation-logic.js';
 
 const KIND_TITLE = { artista: 'Artista', foro: 'Foro cultural' };
 const when = (value) => new Date(value).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short', timeZone: EVENT_TIME_ZONE });
@@ -47,7 +48,7 @@ export function eventsDialog(profile) {
   const description = el('textarea', { id: 'ev-description', maxLength: 2000, rows: 3 });
   const file = input('ev-image', { type: 'file', accept: 'image/*' });
   const message = el('p', { className: 'form-error', attrs: { role: 'alert' } });
-  const submit = el('button', { type: 'submit', className: 'button', text: 'Publicar evento' });
+  const submit = el('button', { type: 'submit', className: 'button', text: 'Enviar a revisión' });
   const field = (label, control) => el('div', { className: 'pe-field' }, [el('label', { htmlFor: control.id, text: label }), control]);
   const list = el('ul', { className: 'event-own-list', attrs: { 'aria-live': 'polite' } });
 
@@ -55,7 +56,11 @@ export function eventsDialog(profile) {
     try {
       const rows = await listProfileEvents(kind, profile.id);
       list.replaceChildren(...(rows.length ? rows.map((row) => el('li', {}, [
-        el('span', {}, [el('a', { href: routes.evento(`evento-${row.id}`), text: row.title }), el('small', { className: 'muted', text: ` · ${when(row.starts_at)}` })]),
+        el('span', {}, [
+          row.status === 'published' ? el('a', { href: routes.evento(`evento-${row.id}`), text: row.title }) : el('strong', { text: row.title }),
+          el('small', { className: 'muted', text: ` · ${when(row.starts_at)} · ${contentStatusLabel(row.status)}` }),
+          row.status === 'rejected' && row.review_note ? el('small', { className: 'form-error', text: ` Motivo: ${row.review_note}` }) : null,
+        ]),
         el('button', { type: 'button', className: 'button ghost', text: 'Eliminar', onclick: async () => {
           if (!window.confirm(`¿Eliminar «${row.title}»?`)) return;
           try { await deleteEvent(row.id); announce('Evento eliminado'); paint(); } catch { message.textContent = 'No pudimos eliminar el evento.'; }
@@ -81,14 +86,14 @@ export function eventsDialog(profile) {
     try {
       const image = file.files[0] ? await (await fetch(await readImage(file.files[0], 1280, false))).blob() : null;
       await createEvent(kind, profile.id, { title: title.value.trim(), starts_at: starts.toISOString(), place: place.value.trim(), price: price.value.trim(), category: categoryValue, description: description.value.trim() }, image);
-      form.reset(); custom.hidden = true; refresh(); announce('Evento publicado'); await paint();
+      form.reset(); custom.hidden = true; refresh(); announce('Evento enviado a revisión. Se publicará cuando lo aprobemos.'); await paint();
     } catch (error) {
       console.error('publicar evento', error);
-      message.textContent = `No pudimos publicar el evento (${String(error?.message || 'sin detalle').slice(0, 120)}).`;
+      message.textContent = `No pudimos enviar el evento (${String(error?.message || 'sin detalle').slice(0, 120)}).`;
     }
     submit.disabled = false;
   });
-  openDialog('event-dialog', `Eventos de ${profile.name}`, [el('h2', { text: `Eventos de ${profile.name}` }), list, el('h3', { text: 'Nuevo evento' }), form]);
+  openDialog('event-dialog', `Eventos de ${profile.name}`, [el('h2', { text: `Eventos de ${profile.name}` }), list, el('h3', { text: 'Nuevo evento' }), el('p', { className: 'muted', text: 'Revisamos cada evento antes de publicarlo en la agenda.' }), form]);
   paint();
 }
 
@@ -99,7 +104,7 @@ function profileCard(profile) {
   if (profile.avatarPath) publicUrl(profile.avatarPath).then((url) => { if (url) face.replaceChildren(avatar({ slug: profile.slug, name: profile.name, photo: url, draft: { avatar: { ...profile.data?.avatar, image: url } } })); }).catch(() => {});
   return el('article', { className: 'hub-card' }, [
     face,
-    el('div', { className: 'hub-text' }, [el('span', { className: 'eyebrow', text: KIND_TITLE[profile.kind] }), el('h2', { text: profile.name || 'Sin nombre' }), el('p', { className: 'muted', text: published ? STATUS_LABELS.published : `${STATUS_LABELS[profile.status] || profile.status}. Podrás publicar eventos cuando se apruebe.` })]),
+    el('div', { className: 'hub-text' }, [el('span', { className: 'eyebrow', text: KIND_TITLE[profile.kind] }), el('h2', { text: profile.name || 'Sin nombre' }), el('p', { className: 'muted', text: published ? `${STATUS_LABELS.published}${profile.pendingChange?.status === 'pending' ? ' · cambios en revisión' : profile.pendingChange?.status === 'rejected' ? ' · cambios no aprobados' : ''}` : `${STATUS_LABELS[profile.status] || profile.status}. Podrás publicar eventos cuando se apruebe.` })]),
     el('div', { className: 'hub-actions' }, [
       published ? el('a', { className: 'button', href, text: 'Ver perfil' }) : null,
       el('a', { className: 'button secondary', href: `${routes.perfil}?tipo=${profile.kind}&id=${profile.id}`, text: 'Editar' }),

@@ -50,6 +50,31 @@ export function fromRow(row) {
   };
 }
 
+// Fila de public.profile_changes (cambios propuestos a un perfil publicado) → objeto de la app.
+export function changeFromRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    profileId: row.artist_id || row.venue_id || '',
+    name: row.name || '',
+    data: row.data && typeof row.data === 'object' ? row.data : {},
+    avatarPath: row.avatar_path || null,
+    coverPath: row.cover_path || null,
+    status: row.status === 'rejected' ? 'rejected' : 'pending',
+    reviewNote: row.review_note || '',
+    submittedAt: row.submitted_at || null,
+  };
+}
+
+// Lo que el editor muestra: la propuesta en revisión si existe; si no, la versión guardada del perfil.
+export function editableContent(profile) {
+  const source = profile?.pendingChange || profile || {};
+  return { name: source.name || '', data: source.data || {}, avatarPath: source.avatarPath || null, coverPath: source.coverPath || null };
+}
+
+// Un perfil publicado ya no se edita directo: sus cambios se proponen y pasan por revisión.
+export const editsNeedReview = (status) => status === 'published';
+
 // Campos de la app → columnas. Las rutas de imagen solo se envían si se pasan (undefined = no tocar).
 export function toRowFields({ name, data, avatarPath, coverPath }) {
   const fields = { name: String(name || '').trim(), data: data && typeof data === 'object' ? data : {} };
