@@ -10,7 +10,7 @@ import { getCategories } from '../services/content.service.js';
 import { publicUrl } from '../services/profiles-remote.service.js';
 import { STATUS_LABELS, MAX_PER_KIND } from '../services/profiles-logic.js';
 import { suggestCategories } from '../services/search-logic.js';
-import { listProfileEvents, createEvent, updateEvent } from '../services/events.service.js';
+import { listProfileEvents, createEvent, updateEvent, deleteLegacyEvent } from '../services/events.service.js';
 
 const KIND_TITLE = { artista: 'Artista', foro: 'Foro cultural' };
 const when = (value) => new Date(value).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short', timeZone: EVENT_TIME_ZONE });
@@ -89,6 +89,11 @@ export function eventsDialog(profile) {
               announce('Evento cancelado'); await paint();
             } catch { message.textContent = 'No pudimos cancelar el evento; vuelve a abrir la lista.'; }
           } }),
+        ]) : !row.changed_at ? el('div',{className:'hub-actions'},[
+          el('button',{type:'button',className:'button ghost',text:'Quitar evento',onclick:async()=> {
+            if (!window.confirm('¿Quitar este evento de la agenda?')) return;
+            try { await deleteLegacyEvent(row.id); await paint(); } catch {message.textContent='No pudimos quitar el evento.';}
+          }})
         ]) : null;
         return el('li', {}, [el('div', { className: 'pe-field' }, [info, actions, active ? creditControls(row, paint) : null])]);
       }) : [el('li', { className: 'muted', text: 'Aún no has publicado eventos.' })]));
@@ -114,7 +119,7 @@ export function eventsDialog(profile) {
       const fields = { title: title.value.trim(), starts_at: starts.toISOString(), place: place.value.trim(), price: price.value.trim(), category: categoryValue, description: description.value.trim() };
       if (editing) await updateEvent(editing, fields);
       else await createEvent(kind, profile.id, fields, image);
-      const result = editing ? 'Cambios guardados.' : 'Evento publicado. Ya puedes invitar a artistas y foros desde la lista.';
+      const result = editing ? 'Cambios guardados.' : 'Evento publicado.';
       resetEditor(); announce(result); await paint(); message.textContent = result;
     } catch (error) {
       message.textContent = 'No pudimos guardar el evento. Actualiza la página y revisa los datos.';

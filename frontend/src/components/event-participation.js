@@ -1,3 +1,4 @@
+import { isMissingSocialSchema } from '../services/social-readiness.service.js';
 import { el, announce } from '../utils/dom.js';
 import { routes } from '../config/routes.js';
 import { EVENT_TIME_ZONE } from '../utils/cdmx-calendar.js';
@@ -82,7 +83,7 @@ export function plansSection(userId) {
     });
     body.replaceChildren(...(entries.length ? entries : [el('p', { className: 'muted', text: 'Marca «Me interesa» o «Voy» en un evento para consultar aquí sus cambios y cancelaciones.' })]));
   }
-  paint().catch(() => { message.textContent = 'No pudimos consultar tus planes.'; });
+  paint().catch((error) => { message.textContent = isMissingSocialSchema(error) ? 'Los avisos de eventos aún no están habilitados.' : 'No pudimos consultar tus planes.'; });
   return section;
 }
 

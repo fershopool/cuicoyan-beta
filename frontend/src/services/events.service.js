@@ -79,3 +79,8 @@ export async function setPlan(userId, eventId, current, next, version) {
   const rows = await read(query.eq('user_id', userId).eq('event_id', eventId).select('event_id'));
   if (!rows.length) throw new Error('Actualiza tus planes.');
 }
+
+export async function deleteLegacyEvent(id) {
+  const sb = await getClient();
+  await requireMutation(sb.from('events').delete().eq('id',id));
+}

@@ -1,3 +1,4 @@
+import { socialAvailable, isMissingSocialSchema } from '../services/social-readiness.service.js';
 import { postInteractions } from './social-account.js';
 import { el, announce } from '../utils/dom.js';
 import { routes } from '../config/routes.js';
@@ -230,6 +231,13 @@ export function renderCommunity(artists = [], venues = []) {
     list.replaceChildren(el('p', { className: 'muted', text: 'Cargando publicaciones…', attrs: { role: 'status' } }));
     const access = creatorAccess().catch(() => []);
     try {
+      const available = await socialAvailable();
+      if (!current()) return;
+      if (!available) {
+        profiles = []; paintToolbar();
+        list.replaceChildren(status('Comunidad en preparación', 'Las publicaciones y el seguimiento se habilitarán al conectar la nueva versión del servicio.', [el('a',{className:'button secondary',href:routes.eventos,text:'Ver agenda'})]));
+        return;
+      }
       const session = following ? await getSession() : null;
       if (!current()) return;
       if (following && !session) {
@@ -285,7 +293,13 @@ export function renderCommunity(artists = [], venues = []) {
         footer.replaceChildren(button);
       }
       loadMore(next);
-    } catch {
+    } catch(error) {
+      if (isMissingSocialSchema(error)) {
+        if (!current()) return;
+        profiles = []; paintToolbar();
+        list.replaceChildren(status('Comunidad en preparación','Estamos habilitando el servicio de publicaciones y perfiles.'));
+        return;
+      }
       const owned = await access;
       if (!current()) return;
       profiles = owned; paintToolbar();

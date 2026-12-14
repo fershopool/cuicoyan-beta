@@ -1,3 +1,4 @@
+import { socialAvailable } from '../services/social-readiness.service.js';
 import { el, announce } from '../utils/dom.js';
 import { routes } from '../config/routes.js';
 import { getSession, signInWithGoogle } from '../services/supabase.service.js';
@@ -40,7 +41,13 @@ export function followButton(kind, profile) {
     finally { control.disabled=false; }
   });
   paint(false);
-  const refresh = () => follows().then((ids) => { loaded=true; paint(ids.has(id)); }).catch(()=>{ loaded=false; });
+  control.disabled=true;
+  const refresh = async () => {
+    try {
+      if (!await socialAvailable()) { control.title='El seguimiento aún no está habilitado en esta beta.'; return; }
+      const ids = await follows(); loaded=true; paint(ids.has(id)); control.disabled=false;
+    } catch { loaded=false; control.title='No pudimos conectar con Comunidad.'; }
+  };
   // Directories may have dozens of cards; share one initial lookup and mirror duplicate controls.
   if (typeof window !== 'undefined') {
     const update = () => {
@@ -152,7 +159,10 @@ export function socialAccountPanel() {
     if (!window.confirm('¿Volver a mostrar contenido de todas las cuentas que bloqueaste?')) return;
     try {await clearBlocks();status.textContent='Bloqueos desactivados.';} catch {status.textContent=errorText;}
   });
-  return el('section',{className:'profile-block'},[el('h2',{text:'Tu comunidad'}),el('div',{className:'social-controls'},[saved,reset]),status,list]);
+  const actions=el('div',{className:'social-controls'},[saved,reset]);
+  const panel=el('section',{className:'profile-block'},[el('h2',{text:'Tu comunidad'}),status,list]);
+  socialAvailable().then((yes)=>{if(yes) panel.insertBefore(actions,status); else status.textContent='Comunidad aún no está habilitada.';}).catch(()=>{status.textContent=errorText;});
+  return panel;
 }
 export function moderationPanel() {
   const status=notice();
