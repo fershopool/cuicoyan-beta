@@ -1,3 +1,4 @@
+import { OFFICIAL_SOURCE } from '../services/official-calendar.js';
 import { el, announce } from '../utils/dom.js';
 import { routes, withBase } from '../config/routes.js';
 import { getVenueById } from '../services/content.service.js';
@@ -83,7 +84,7 @@ export function eventCard(event) {
     el('p', { className: 'ev-desc', text: description }),
     el('p', { className: 'ev-venue' }, [icon('pin', { size: 20 }), el('span', { text: venueName })]),
     el('div', { className: 'ev-tags' }, (event.categorySlugs || []).map((slug) => el('span', { className: 'ev-tag', dataset: { cat: slug }, text: labels[slug] || slug }))),
-    el('small', { className: 'ev-audience', text: event.audience }),
+    el('small', { className: 'ev-audience', text: event.source === OFFICIAL_SOURCE ? 'Fuente oficial · ficha de Cuicoyan' : event.audience }),
     el('strong', { className: 'ev-price', text: event.priceLabel }),
     favoriteButton('event', event.id, event.title),
     event.isDemo === false ? null : el('span', { className: 'sr-only', text: 'Evento demostrativo' }),

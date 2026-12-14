@@ -9,6 +9,7 @@ import { isPublicListing } from '../config/public-release.js';
 import { fetchPublishedArtists, fetchPublishedVenues } from './published-profiles.service.js';
 import { fetchUpcomingEvents, fetchEventById } from './events.service.js';
 import { eventFromRow } from './events-logic.js';
+import { mergeCalendarListings, officialCalendar } from './official-calendar.js';
 
 const visible = (items) => items.filter(isVisible);
 const publicListings = (items) => items.filter(isPublicListing);
@@ -31,19 +32,19 @@ export function loadPublishedProfiles() {
 }
 loadPublishedProfiles();
 
-export const getEvents = () => publicListings([...publishedEvents, ...events]);
+export const getEvents = () => mergeCalendarListings(publicListings([...publishedEvents, ...events]), officialCalendar(publishedVenues).active);
 export const getArtists = () => publicListings([...publishedArtists, ...artists]);
-export const getVenues = () => publicListings([...publishedVenues, ...venues]);
+export const getVenues = () => publicListings([...publishedVenues, ...venues, ...officialCalendar(publishedVenues).venues]);
 export const getCategories = () => categories;
 export const getCalls = () => visible(convocatorias);
 export const getHelp = () => visible(help);
-export const getEvent = (slug) => getCachedRemoteEvent(slug) || getEvents().find((item) => item.slug === slug);
+export const getEvent = (slug) => getCachedRemoteEvent(slug) || getEvents().find((item) => item.slug === slug) || officialCalendar(publishedVenues).events.find((item) => item.slug === slug);
 // Los registros remotos (cargados por main.js) se buscan primero; los fixtures quedan como respaldo.
 let remoteVenueList = [];
 let remoteArtistList = [];
 export const getArtist = (slug) => remoteArtistList.find((item) => item.slug === slug) || getArtists().find((item) => item.slug === slug);
-export const getVenue = (slug) => remoteVenueList.find((item) => item.slug === slug) || getVenues().find((item) => item.slug === slug);
-export const getVenueById = (id) => remoteVenueList.find((item) => item.id === id) || getVenues().find((item) => item.id === id);
+export const getVenue = (slug) => remoteVenueList.find((item) => item.slug === slug) || getVenues().find((item) => item.slug === slug) || officialCalendar(publishedVenues).guide.find((item) => item.slug === slug);
+export const getVenueById = (id) => remoteVenueList.find((item) => item.id === id) || getVenues().find((item) => item.id === id) || officialCalendar(publishedVenues).guide.find((item) => item.id === id);
 export const getArtistById = (id) => remoteArtistList.find((item) => item.id === id) || getArtists().find((item) => item.id === id);
 
 const REMOTE_EVENT_CACHE_TTL_MS = 5 * 60 * 1000;

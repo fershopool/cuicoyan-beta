@@ -28,12 +28,12 @@ test('un crédito no sustituye la aprobación del organizador', () => {
   const byVenue = eventFromRow({ ...row, artist_id: null, venue_id: 'v', event_credits: [{ artist_id: 'b', accepted: true }] }, options);
   assert.deepEqual(byVenue.artistIds, ['sb-b']);
 });
-test('sin backend las fichas remotas no inventan datos', async () => {
+test('sin backend las fichas remotas no se inventan y la agenda editorial sigue disponible', async () => {
   const id = '00000000-0000-0000-0000-000000000123';
   assert.equal(await fetchEventById(id), null);
   assert.deepEqual((await fetchUpcomingEvents()).rows, []);
   assert.equal(await loadRemoteEvent('evento-' + id), null);
-  assert.deepEqual(getEvents(), []);
+  assert.equal(getEvents().every((entry) => entry.source === 'agenda-oficial' && entry.isDemo === false && entry.sourceUrl.startsWith('https://')), true);
 });
 
 import { detailSlug, routeForPath, routes } from '../frontend/src/config/routes.js';
@@ -46,4 +46,16 @@ test('la URL compartida usa una página estática, conserva los enlaces anterior
   assert.equal(detailSlug(url.pathname + slug + '/'), slug);
   assert.equal(routeForPath(url.pathname, '?evento=invalido'), 'eventos');
   assert.equal(routeForPath(url.pathname + 'index.html', url.search), 'evento-detalle');
+});
+
+import { hasEventNotice, noticeCount, noticesLabel } from '../frontend/src/services/event-notices.js';
+test('el indicador cuenta cambios y cancelaciones no leídos, sin duplicar avisos ni inventar datos', () => {
+  const before = '2026-12-14T10:00:00Z', after = '2026-12-14T11:00:00Z';
+  const event = (seen_change, changed_at, cancelled = false) => ({ seen_change, events: { changed_at, cancelled } });
+  assert.equal(noticeCount([event(before, after), event(before, after, true), event(after, after), { events: null }, event(null, after)]), 2);
+  assert.equal(hasEventNotice(event(after, after, true)), false);
+  assert.equal(noticeCount([]), 0);
+  assert.equal(noticesLabel(0), '');
+  assert.equal(noticesLabel(1), '1 aviso sin leer');
+  assert.equal(noticesLabel(2), '2 avisos sin leer');
 });

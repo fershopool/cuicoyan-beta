@@ -715,3 +715,9 @@ a:hover img.avatar-full, button:hover img.avatar-full, article:hover img.avatar-
   .artist-row, .venue-row { grid-template-columns:60px minmax(0, 1fr); gap:.55rem .75rem; }
   .artist-row > .artist-avatar, .venue-row > .venue-thumb { width:60px; height:60px; }
 }
+
+/* Avisos privados del plan, tanto en el encabezado como en el acceso móvil. */
+.account-notice-count { display: inline-grid; place-items: center; min-width: 1.35rem; height: 1.35rem; padding: 0 .25rem; border-radius: 1rem; background: var(--text, #222); color: var(--surface, #fff); font-size: .75rem; font-weight: 800; }
+.dock-link[data-tone="cuenta"] { position: relative; }
+.dock-link[data-tone="cuenta"] .account-notice-count { position: absolute; top: -.15rem; right: 0; }
+#mis-planes { scroll-margin-top: calc(var(--header-height, 5rem) + 1rem); }
