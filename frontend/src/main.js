@@ -163,7 +163,7 @@ function renderDetail(type) {
 
 // Los foros que desmarcan «publicar» en su editor no aparecen en el mapa.
 function onMap() { return venues.filter((venue) => venue.mapVisible !== false && Array.isArray(venue.coordinates) && venue.coordinates.length === 2 && venue.coordinates.every(Number.isFinite)); }
-function renderMap() { renderMapPage(onMap()); }
+function renderMap() { renderMapPage(onMap(), events); }
 
 function renderFavorites() { renderFavoritesPage({ events, artists, venues }); }
 

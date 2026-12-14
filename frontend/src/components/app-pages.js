@@ -1,3 +1,4 @@
+import { nationalMap, stateId } from './national-map.js';
 import { myCalendarActions } from './my-calendar.js';
 import { eventSchedule } from './event-schedule.js';
 import { agendaOnly } from '../config/edition.js';
@@ -185,9 +186,49 @@ export function mapBlock(venues, initialId, onSelect) {
   return { shell, rows, initial, view };
 }
 
-export function renderMapPage(venues) {
+export function renderMapPage(venues, events = []) {
+  const query = new URLSearchParams(window.location.search);
+  const wanted = query.get('foro');
+  const initial = stateId(query.get('estado')) || (wanted ? '09' : '');
+  const details = el('div');
+  const coverage = el('p', { className: 'muted', attrs: { 'aria-live': 'polite' } });
+  let city = null;
+  let first = true;
+  const render = (state) => {
+    const id = state?.id || '';
+    if (!first) {
+      const target = new URL(window.location.href);
+      if (id) target.searchParams.set('estado', id); else target.searchParams.delete('estado');
+      if (id !== '09') target.searchParams.delete('foro');
+      history.replaceState(null, '', target.href);
+    }
+    first = false;
+    if (id === '09') {
+      coverage.textContent = 'Ciudad de México: consulta los espacios publicados y la agenda cultural.';
+      if (!city) city = cityMapDetails(venues, wanted);
+      if (!details.contains(city)) details.replaceChildren(city);
+      return;
+    }
+    if (!id) {
+      coverage.textContent = 'Las 32 entidades están en el mapa. La cartografía de foros está activa en Ciudad de México; cada entidad muestra su cobertura al seleccionarla.';
+      details.replaceChildren();
+      return;
+    }
+    const local = events.filter((event) => stateId(event.cve_ent ?? event.stateCode) === id && !event.isDemo);
+    const now = Date.now();
+    const dates = local.filter((event) => Date.parse(event.endsAt || event.startsAt) >= now);
+    const copy = !local.length ? 'Cuicoyan aún no tiene cobertura publicada para esta entidad.' : !dates.length ? 'Ya hay eventos publicados en Cuicoyan para esta entidad, pero no hay próximas fechas cargadas.' : 'Próximos eventos publicados en Cuicoyan.';
+    coverage.textContent = state.name + ': ' + copy;
+    details.replaceChildren(...dates.map(eventRow));
+  };
+  const atlas = nationalMap(initial, render);
+  wrap('map-page', [pageHead('Explora México', 'Mapa cultural'), atlas.component, coverage, details]);
+  atlas.draw();
+}
+
+function cityMapDetails(venues, wanted) {
   if (!venues.length) {
-    return wrap('map-page', [pageHead('Explora la ciudad', 'Mapa cultural'), mapBlock(venues).shell, backLink('Ver los foros', routes.foros)]);
+    return el('section', {}, [mapBlock(venues).shell, backLink('Ver los foros', routes.foros)]);
   }
   const numberWords = { 3: 'Tres', 4: 'Cuatro', 5: 'Cinco', 6: 'Seis' };
   const selectedTitle = el('h2');
@@ -199,16 +240,14 @@ export function renderMapPage(venues) {
     selectedLink.replaceChildren(placeBadge(), el('span', { className: 'place-link-text' }, [el('strong', { text: venue.name }), el('span', { text: placeWhere(venue) })]), icon('chevron', { size: 22 }));
     selectedLink.href = routes.foro(venue.slug);
   }
-  const wanted = new URLSearchParams(window.location.search).get('foro');
   const { shell, rows, initial, view } = mapBlock(venues, venues.find((venue) => venue.slug === wanted)?.id || 'venue-alicia', paintSelected);
   const present = new Set(venues.flatMap((venue) => venue.categorySlugs || []));
   const filterChips = getCategories().filter((category) => category.slug === 'todos' || present.has(category.slug)).map((category) => { const chip = el('button', { type: 'button', className: 'pe-chip', text: category.label, attrs: { 'aria-pressed': String(category.slug === 'todos') } }); chip.addEventListener('click', () => { const ids = view.filter(category.slug); filterChips.forEach((other) => other.setAttribute('aria-pressed', String(other === chip))); rows.forEach((row) => { row.hidden = !ids.includes(row.dataset.venueId); }); announce(`${ids.length} espacios`); }); return chip; });
   const filters = el('div', { className: 'pe-chips map-filter', attrs: { role: 'group', 'aria-label': 'Filtrar el mapa por categoría' } }, filterChips);
-  const head = el('header', { className: 'map-head' }, [el('div', { className: 'map-head-copy' }, [el('span', { className: 'eyebrow deco', text: 'Explora la ciudad' }), el('h1', { text: 'Mapa cultural' }), el('p', { text: 'Un vistazo a los foros y espacios culturales de CDMX.' })]), ...['light', 'dark'].map((mode) => el('img', { className: `map-head-art mode-${mode}`, src: withBase(`/src/assets/mockup/palacio-mapa-${mode}.svg`), alt: '', decoding: 'async' }))]);
   const selected = el('section', { className: 'place-selected', attrs: { 'aria-live': 'polite' } }, [el('span', { className: 'eyebrow', text: 'Lugar seleccionado' }), selectedTitle, selectedCopy, selectedLink]);
   const places = el('section', { className: 'place-list' }, [el('div', { className: 'block-title' }, [el('h2', { text: `${numberWords[venues.length] || venues.length} espacios para comenzar` }), el('span', { className: 'see-all' }, ['CDMX', icon('chevron', { size: 16 })])]), el('div', { className: 'place-rows' }, rows)]);
   paintSelected(initial);
-  wrap('map-page', [head, filters, el('div', { className: 'map-grid' }, [el('div', { className: 'map-col' }, [shell, selected]), el('div', { className: 'map-col' }, [places])]), el('p', { className: 'muted', text: 'Mapa: © OpenStreetMap / Protomaps. Confirma la dirección con el espacio.' })]);
+  return el('section', {}, [filters, el('div', { className: 'map-grid' }, [el('div', { className: 'map-col' }, [shell, selected]), el('div', { className: 'map-col' }, [places])]), el('p', { className: 'muted', text: 'Mapa: © OpenStreetMap / Protomaps. Confirma la dirección con el espacio.' })]);
 }
 
 /* ------------------------------------------------------------------ Fichas */
