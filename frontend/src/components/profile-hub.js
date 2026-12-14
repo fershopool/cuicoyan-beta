@@ -1,6 +1,7 @@
 // /perfil/ con perfiles creados: tus artistas y foros, y la publicación de eventos de los ya aprobados.
 import { el, announce } from '../utils/dom.js';
 import { routes } from '../config/routes.js';
+import { cityDay, cityDateTimeToInstant, daysUntilSaturday, shiftCityDay, EVENT_TIME_ZONE } from '../utils/cdmx-calendar.js';
 import { avatar } from './cards.js';
 import { readImage } from './profile-kit.js';
 import { openDialog } from './stories.js';
@@ -11,16 +12,15 @@ import { suggestCategories } from '../services/search-logic.js';
 import { listProfileEvents, createEvent, deleteEvent } from '../services/events.service.js';
 
 const KIND_TITLE = { artista: 'Artista', foro: 'Foro cultural' };
-const when = (value) => new Date(value).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
+const when = (value) => new Date(value).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short', timeZone: EVENT_TIME_ZONE });
 
 export function eventsDialog(profile) {
   const { kind } = profile;
   const input = (id, props) => el('input', { id, ...props });
   const title = input('ev-title', { type: 'text', maxLength: 160 });
-  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const date = input('ev-date', { type: 'date', min: iso(new Date()) });
+  const date = input('ev-date', { type: 'date', min: cityDay() });
   const time = el('select', { id: 'ev-time' }, Array.from({ length: 36 }, (_, i) => { const m = 360 + i * 30; const v = `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${m % 60 ? '30' : '00'}`; return el('option', { value: v, text: v, selected: v === '19:00' }); }));
-  const quick = el('div', { className: 'ev-quick' }, [['Hoy', 0], ['Mañana', 1], ['Este sábado', (6 - new Date().getDay() + 7) % 7 || 7]].map(([label, days]) => el('button', { type: 'button', className: 'pe-chip', text: label, onclick: () => { const d = new Date(); d.setDate(d.getDate() + days); date.value = iso(d); } })));
+  const quick = el('div', { className: 'ev-quick' }, [['Hoy', () => 0], ['Mañana', () => 1], ['Este sábado', daysUntilSaturday]].map(([label, days]) => el('button', { type: 'button', className: 'pe-chip', text: label, onclick: () => { const today = cityDay(); date.value = shiftCityDay(today, days(today)); } })));
   const place = input('ev-place', { type: 'text', maxLength: 160, placeholder: 'Nombre del lugar y colonia' });
   const price = input('ev-price', { type: 'text', maxLength: 60, placeholder: 'Entrada libre, $150…' });
   const category = el('select', { id: 'ev-category' }, getCategories().filter((c) => c.slug !== 'todos').map((c) => el('option', { value: c.slug, text: c.label })).concat(el('option', { value: '__otra', text: 'Otra (escríbela)…' })));
@@ -65,15 +65,15 @@ export function eventsDialog(profile) {
   };
 
   const form = el('form', { className: 'pe-form ev-form', attrs: { novalidate: '' } }, [
-    field('Título', title), field('Día', date), quick, field('Hora', time), kind === 'artista' ? field('Lugar', place) : null,
+    field('Título', title), field('Día', date), quick, field('Hora de Ciudad de México', time), kind === 'artista' ? field('Lugar', place) : null,
     field('Precio', price), field('Categoría', category), custom, suggestions, field('Descripción', description), field('Imagen (opcional)', file), message, submit,
   ]);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     message.textContent = '';
     if (title.value.trim().length < 3) { message.textContent = 'Escribe un título de al menos 3 letras.'; title.focus(); return; }
-    const starts = new Date(`${date.value}T${time.value}`);
-    if (!date.value || Number.isNaN(starts.getTime()) || starts < new Date()) { message.textContent = 'Elige una fecha y hora futuras.'; date.focus(); return; }
+    const starts = cityDateTimeToInstant(date.value, time.value);
+    if (!starts || starts < new Date()) { message.textContent = 'Elige una fecha y hora futuras.'; date.focus(); return; }
     if (kind === 'artista' && !place.value.trim()) { message.textContent = 'Escribe dónde será.'; place.focus(); return; }
     const categoryValue = category.value === '__otra' ? custom.value.trim() : category.value;
     if (!categoryValue) { message.textContent = 'Escribe la categoría.'; custom.focus(); return; }

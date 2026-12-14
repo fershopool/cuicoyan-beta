@@ -15,6 +15,10 @@ export const routes = {
   privacidad: withBase('/privacidad/'), terminos: withBase('/terminos/'), invitacion: withBase('/invitacion/'), admin: withBase('/admin/'), perfil: withBase('/perfil/'), cuenta: withBase('/cuenta/'), evento: (slug) => withBase(`/eventos/${slug}/`), artista: (slug) => withBase(`/artistas/${slug}/`), foro: (slug) => withBase(`/foros/${slug}/`),
 };
 
+export function detailSlug(pathname) {
+  return pathname.replace(/(?:\/index\.html)?\/+$/, '').replace(/\/index\.html$/, '').split('/').filter(Boolean).at(-1) || '';
+}
+
 export function routeForPath(pathname = window.location.pathname) {
   const prefix = base || '';
   const relative = prefix && pathname.startsWith(`${prefix}/`) ? pathname.slice(prefix.length) : pathname;

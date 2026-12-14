@@ -142,7 +142,7 @@ export function renderVenueEditor({ venue, switcher, note, saved, working, onRem
         card('users', 'Aforo y renta', [text('capacity', 'Aforo (personas)', { type: 'number', max: 6, inputmode: 'numeric', check: (v) => (v === '' || (Number.isInteger(+v) && +v >= 0) ? '' : 'Escribe un número entero.') }), select('rentMode', 'Renta del espacio', [['none', 'No mostrar'], ['contact', 'Contáctanos'], ['price', 'Mostrar precio']]), rent]),
         card('sparkles', 'Servicios', [checkGroup('services', 'Servicios del espacio', SERVICES)]),
         card('access', 'Accesibilidad', [checkGroup('access', 'Accesibilidad del espacio', ACCESS), text('accessNote', 'Nota de accesibilidad', { area: true, max: 400, rows: 2 })]),
-        card('phone', 'Contacto y redes', [text('phone', 'Teléfono', { type: 'tel', max: 24, check: phoneOk }), text('email', 'Correo público', { type: 'email', max: 320, check: emailOk }), text('website', 'Sitio web', { type: 'url', max: 500, placeholder: 'https://', check: urlOk }), ...socialFields(kit)]),
+        card('phone', 'Contacto y redes', [text('phone', 'Teléfono público (opcional)', { type: 'tel', max: 24, check: phoneOk }), text('email', 'Correo público', { type: 'email', max: 320, check: emailOk }), text('website', 'Sitio web', { type: 'url', max: 500, placeholder: 'https://', check: urlOk }), ...socialFields(kit)]),
         galleryCard(kit, draft),
         mapCard(kit, draft),
         styleCard,
