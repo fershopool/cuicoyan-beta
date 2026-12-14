@@ -1,3 +1,4 @@
+import { agendaOnly } from '../config/edition.js';
 import { socialAvailable } from '../services/social-readiness.service.js';
 import { el, announce } from '../utils/dom.js';
 import { routes } from '../config/routes.js';
@@ -17,6 +18,7 @@ const accountGate = async () => {
 let followPromise;
 const follows = () => followPromise || (followPromise=loadFollowedProfileIds().catch((error) => { followPromise=null; throw error; }));
 export function followButton(kind, profile) {
+  if (agendaOnly) return null;
   const id = followId(profile.id);
   if (!id) return null;
   let active = false;

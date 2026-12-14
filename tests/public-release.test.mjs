@@ -50,3 +50,12 @@ test('direct links resolve the same slug with a slash or index.html', () => {
     assert.equal(detailSlug(path), 'prueba');
   }
 });
+
+import { agendaOnly, isPilotRoute, openMode } from '../frontend/src/config/edition.js';
+test('public edition is opt-out only for a deliberately generated pilot artifact', () => {
+  assert.equal(agendaOnly, true);
+  for (const candidate of [undefined, '', 'agenda', 'true', 'PILOT']) assert.equal(openMode(candidate), 'agenda');
+  assert.equal(openMode('pilot'), 'pilot');
+  for (const account of ['cuenta','perfil','unete','creadores','invitacion','admin','comunidad']) assert.equal(isPilotRoute(account), true);
+  for (const content of ['home','eventos','evento-detalle','mapa','artista-detalle','foro-detalle','privacidad','favoritos']) assert.equal(isPilotRoute(content), false);
+});

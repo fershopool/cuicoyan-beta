@@ -1,3 +1,4 @@
+import { agendaOnly } from '../config/edition.js';
 // Fila de historias de Artistas y Foros: aro encendido = historia activa; visor y formulario con <dialog> nativo.
 import { el, announce } from '../utils/dom.js';
 import { routes } from '../config/routes.js';
@@ -118,6 +119,7 @@ function compose(kind, profiles, refresh) {
 
 /** `items` = artistas o foros de la página; `kind` = 'artista' | 'foro'. */
 export function storiesRow(kind, items, { activeOnly = false, onError = () => {} } = {}) {
+  if (agendaOnly) return null;
   const row = el('div', { className: 'stories', attrs: { role: 'list', 'aria-label': 'Historias y perfiles' } });
   const hrefOf = (item) => (kind === 'foro' ? routes.foro(item.slug) : routes.artista(item.slug));
   const bubble = (item, stories, canDelete) => {

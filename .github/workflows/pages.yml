@@ -18,8 +18,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-      SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+      CUICOYAN_EDITION: agenda
       SITE_BASE: ${{ vars.SITE_BASE || '/' }}
     steps:
       - name: Checkout
@@ -44,20 +43,11 @@ jobs:
       - name: Check links
         working-directory: frontend
         run: npm run check:links
-      # prepare-dist.mjs escribe la salida en la raiz del repo (dist/), no en frontend/dist
-      - name: Write runtime config
-        env:
-          CFG_URL: ${{ env.SUPABASE_URL }}
-          CFG_KEY: ${{ env.SUPABASE_ANON_KEY }}
+      - name: Verify public agenda configuration
         run: |
           test -f dist/index.html
-          {
-            printf 'window.CUICOYAN_CONFIG = {supabaseUrl: '
-            jq -nr --arg v "$CFG_URL" '$v | tojson' | tr -d '\n'
-            printf ', supabaseAnonKey: '
-            jq -nr --arg v "$CFG_KEY" '$v | tojson' | tr -d '\n'
-            printf '};\n'
-          } > dist/public/config.js
+          test "$(cat dist/public/config.js)" = 'window.CUICOYAN_CONFIG = {};'
+          grep -q 'Content-Security-Policy' dist/index.html
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

@@ -1,4 +1,5 @@
-import { siteBase, cuicoyanApiUrl, cuicoyanAllowedOrigins, idpFailureGraceSeconds } from './site-base.js';
+import { agendaOnly } from './edition.js';
+import { siteBase, assetRevision, cuicoyanApiUrl, cuicoyanAllowedOrigins, idpFailureGraceSeconds } from './site-base.js';
 
 const isProduction = import.meta.env?.PROD === true || import.meta.env?.MODE === 'production';
 
@@ -33,7 +34,8 @@ const cuicoyanApiBase = configuredCuicoyanApiUrl !== undefined
 
 export const environment = {
   baseUrl: import.meta.env?.VITE_BASE_URL || siteBase || '/',
-  cuicoyanApiUrl: cuicoyanApiBase,
+  assetRevision,
+  cuicoyanApiUrl: agendaOnly ? '' : cuicoyanApiBase,
   ollinUrl: import.meta.env?.VITE_OLLIN_URL || '',
   externalJoinUrl: import.meta.env?.VITE_EXTERNAL_JOIN_URL || '',
   // Clave pública (no secreta) de Cloudflare Turnstile.

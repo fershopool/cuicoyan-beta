@@ -1,3 +1,4 @@
+import { agendaOnly, isPilotRoute } from '../config/edition.js';
 import { el, $, announce } from '../utils/dom.js';
 import { routes, routeForPath, withBase } from '../config/routes.js';
 import { environment } from '../config/environment.js';
@@ -43,13 +44,13 @@ export function renderShell(routeKey) {
     el('div', { className: 'container header-inner' }, [
       el('button', { className: 'icon-button menu-button', id: 'menu-toggle', type: 'button', attrs: { 'aria-label': 'Abrir menú', 'aria-expanded': 'false', 'aria-controls': 'mobile-drawer' } }, [icon('menu', { size: 22 })]),
       el('a', { className: 'brand', href: routes.home, attrs: { 'aria-label': 'Cuicoyan, inicio' } }, [el('img', { src: relativeAsset('public/cuicoyan-logo.png'), alt: '' }), el('span', { className: 'brand-copy' }, [el('strong', { className: 'brand-name', text: 'Cuicoyan' }), el('small', { className: 'brand-tagline', text: 'Donde la ciudad\nencuentra su escenario.' })])]),
-      el('nav', { className: 'main-nav', attrs: { 'aria-label': 'Navegación principal' } }, nav.map(([label, href, key]) => link(label, href, key, current))),
+      el('nav', { className: 'main-nav', attrs: { 'aria-label': 'Navegación principal' } }, nav.filter(([, , key]) => !agendaOnly || !isPilotRoute(key)).map(([label, href, key]) => link(label, href, key, current))),
       el('div', { className: 'header-tools' }, [
         el('button', { className: 'icon-button theme-toggle', id: 'theme-toggle', type: 'button', attrs: { 'aria-label': 'Cambiar tema', 'aria-pressed': 'false' } }, [icon('sun', { size: 17 }), icon('moon', { size: 17 })]),
-        el('a', { className: 'button', href: routes.unete, text: 'Únete a Cuicoyan' }),
+        agendaOnly ? null : el('a', { className: 'button', href: routes.unete, text: 'Únete a Cuicoyan' }),
       ]),
     ]),
-    el('div', { className: 'mobile-drawer', id: 'mobile-drawer', attrs: { hidden: '' } }, [el('nav', { attrs: { 'aria-label': 'Navegación móvil' } }, nav.map(([label, href, key]) => link(label, href, key, current))), el('a', { className: 'button', href: routes.unete, text: 'Únete a Cuicoyan' })]),
+    el('div', { className: 'mobile-drawer', id: 'mobile-drawer', attrs: { hidden: '' } }, [el('nav', { attrs: { 'aria-label': 'Navegación móvil' } }, nav.filter(([, , key]) => !agendaOnly || !isPilotRoute(key)).map(([label, href, key]) => link(label, href, key, current))), agendaOnly ? null : el('a', { className: 'button', href: routes.unete, text: 'Únete a Cuicoyan' })]),
   ]);
   const dock = el('nav', { className: 'app-dock', attrs: { 'aria-label': 'Navegación rápida', style: `--dock-count:${dockItems.length}` } }, dockItems.map(([label, href, key, iconName]) => dockLink(label, href, key, iconName, current)));
   document.body.prepend(el('a', { className: 'skip-link', href: '#contenido', text: 'Saltar al contenido' }));
@@ -156,12 +157,12 @@ export function renderFooter() {
   document.body.append(el('footer', { className: 'site-footer' }, [
     el('div', { className: 'container' }, [
       el('div', { className: 'footer-grid' }, [
-        el('div', { className: 'prose' }, [el('a', { className: 'brand', href: routes.home }, [el('img', { src: relativeAsset('public/cuicoyan-logo.png'), alt: '' }), el('span', { className: 'brand-copy' }, [el('strong', { className: 'brand-name', text: 'Cuicoyan' }), el('small', { className: 'brand-tagline', text: 'Donde la ciudad encuentra su escenario.' })])]), el('p', { className: 'muted', text: 'Una guía para encontrar cultura viva cerca de ti.' }), el('p', { className: 'demo-label', text: 'Versión beta' })]),
+        el('div', { className: 'prose' }, [el('a', { className: 'brand', href: routes.home }, [el('img', { src: relativeAsset('public/cuicoyan-logo.png'), alt: '' }), el('span', { className: 'brand-copy' }, [el('strong', { className: 'brand-name', text: 'Cuicoyan' }), el('small', { className: 'brand-tagline', text: 'Donde la ciudad encuentra su escenario.' })])]), el('p', { className: 'muted', text: 'Una guía para encontrar cultura viva cerca de ti.' }), el('p', { className: 'demo-label', text: agendaOnly ? 'Agenda pública' : 'Versión beta' })]),
         el('nav', { attrs: { 'aria-label': 'Descubrimiento' } }, [el('strong', { text: 'Descubre' }), el('a', { href: routes.explorar, text: 'Explorar' }), el('a', { href: routes.eventos, text: 'Eventos' }), el('a', { href: routes.artistas, text: 'Artistas' }), el('a', { href: routes.foros, text: 'Foros' }), el('a', { href: routes.mapa, text: 'Mapa cultural' })]),
-        el('nav', { attrs: { 'aria-label': 'Participación' } }, [el('strong', { text: 'Participa' }), el('a', { href: routes.creadores, text: 'Para creadores' }), el('a', { href: routes.unete, text: 'Únete' }), el('a', { href: routes.convocatorias, text: 'Convocatorias' }), el('a', { href: routes.favoritos, text: 'Favoritos' })]),
+        el('nav', { attrs: { 'aria-label': 'Participación' } }, [el('strong', { text: 'Participa' }), agendaOnly ? null : el('a', { href: routes.creadores, text: 'Para creadores' }), agendaOnly ? null : el('a', { href: routes.unete, text: 'Únete' }), agendaOnly ? null : el('a', { href: routes.convocatorias, text: 'Convocatorias' }), el('a', { href: routes.favoritos, text: 'Favoritos' })]),
         el('nav', { attrs: { 'aria-label': 'Información' } }, [el('strong', { text: 'Cuicoyan' }), el('a', { href: routes.sobre, text: 'Sobre Cuicoyan' }), el('a', { href: routes.ayuda, text: 'Ayuda' }), el('a', { href: routes.accesibilidad, text: 'Accesibilidad' }), el('a', { href: routes.privacidad, text: 'Privacidad' }), el('a', { href: routes.terminos, text: 'Términos' })]),
       ]),
-      el('div', { className: 'footer-bottom' }, [el('span', { text: 'Contenido demostrativo: verifica datos, derechos y canales antes de publicar.' }), ollin ? el('a', { href: ollin, text: 'Conoce a Ollin', attrs: { target: '_blank', rel: 'noopener noreferrer' } }) : null]),
+      el('div', { className: 'footer-bottom' }, [el('span', { text: agendaOnly ? 'Consulta siempre los horarios y el acceso en la fuente original.' : 'Contenido demostrativo: verifica datos, derechos y canales antes de publicar.' }), ollin ? el('a', { href: ollin, text: 'Conoce a Ollin', attrs: { target: '_blank', rel: 'noopener noreferrer' } }) : null]),
     ]),
   ]));
 }

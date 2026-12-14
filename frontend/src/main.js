@@ -1,3 +1,4 @@
+import { agendaOnly, isPilotRoute } from './config/edition.js';
 import { el, $, announce } from './utils/dom.js';
 import { routeForPath, detailSlug, routes, withBase } from './config/routes.js';
 import { CARTELERA_CDMX, carteleraEventUrl } from './services/official-calendar.js';
@@ -72,7 +73,7 @@ function renderHome() {
   const scene = el('div', { className: 'home-scene', attrs: { 'aria-hidden': 'true' } }, ['todos', 'huapango', 'teatro'].flatMap((name) => ['light', 'dark'].map((mode) => el('img', { className: `scene-img scene-${name} mode-${mode}`, src: withBase(`/src/assets/mockup/hero-${name}-${mode}.webp`), alt: '', decoding: 'async' }))));
   const brand = el('div', { className: 'home-brand' }, [emblem('home-emblem'), el('div', { className: 'home-brand-copy' }, [el('h1', { text: 'CDMX Cuicoyan' }), el('p', { text: 'Donde la ciudad encuentra su escenario.' })]), el('a', { className: 'sparkle-button', href: routes.explorar, attrs: { 'aria-label': 'Descubrir y explorar' } }, [icon('sparkles', { size: 30 })])]);
   search.prepend(icon('search', { size: 26, className: 'search-icon' }));
-  const hero = el('section', { className: 'hero' }, [scene, brand, el('div', { className: 'container hero-grid' }, [el('div', { className: 'hero-copy' }, [el('span', { className: 'eyebrow', text: 'Cultura viva en CDMX' }), heroTitle, el('p', { text: 'Eventos, artistas, foros y experiencias culturales de CDMX, reunidos para que encuentres tu próximo plan.' }), search, el('div', { className: 'hero-actions' }, [linkButton('Explorar Cuicoyan', routes.explorar), linkButton('Soy artista o foro', '#para-creadores', true)]), el('p', { className: 'muted hero-tagline', text: 'Donde la ciudad encuentra su escenario.' }), el('div', { className: 'quick-links', attrs: { 'aria-label': 'Accesos rápidos' } }, [['Cerca de ti','cerca'],['Este fin de semana','fin-de-semana'],['Gratis','libre'],['Para ir en familia','familia']].map(([label, value]) => el('a', { className: 'chip', href: value === 'cerca' ? routes.mapa : `${routes.explorar}?intencion=${value}`, text: label }))) ]), el('div', { className: 'hero-art' }, [el('div', { className: 'hero-art-card' }, [el('img', { className: 'hero-art-image', src: withBase('/src/assets/cuicoyan/hero-cdmx.webp'), alt: 'Collage editorial de CDMX con Bellas Artes, flores, textiles y un instrumento de cuerda.', fetchpriority: 'high' }), el('span', { className: 'hero-art-word', text: 'CULTURA VIVA · CDMX', attrs: { 'aria-hidden': 'true' } })])])])]);
+  const hero = el('section', { className: 'hero' }, [scene, brand, el('div', { className: 'container hero-grid' }, [el('div', { className: 'hero-copy' }, [el('span', { className: 'eyebrow', text: 'Cultura viva en CDMX' }), heroTitle, el('p', { text: 'Eventos, artistas, foros y experiencias culturales de CDMX, reunidos para que encuentres tu próximo plan.' }), search, el('div', { className: 'hero-actions' }, [linkButton('Explorar Cuicoyan', routes.explorar), agendaOnly ? null : linkButton('Soy artista o foro', '#para-creadores', true)]), el('p', { className: 'muted hero-tagline', text: 'Donde la ciudad encuentra su escenario.' }), el('div', { className: 'quick-links', attrs: { 'aria-label': 'Accesos rápidos' } }, [['Cerca de ti','cerca'],['Este fin de semana','fin-de-semana'],['Gratis','libre'],['Para ir en familia','familia']].map(([label, value]) => el('a', { className: 'chip', href: value === 'cerca' ? routes.mapa : `${routes.explorar}?intencion=${value}`, text: label }))) ]), el('div', { className: 'hero-art' }, [el('div', { className: 'hero-art-card' }, [el('img', { className: 'hero-art-image', src: withBase('/src/assets/cuicoyan/hero-cdmx.webp'), alt: 'Collage editorial de CDMX con Bellas Artes, flores, textiles y un instrumento de cuerda.', fetchpriority: 'high' }), el('span', { className: 'hero-art-word', text: 'CULTURA VIVA · CDMX', attrs: { 'aria-hidden': 'true' } })])])])]);
   const scenes = { huapango: 'huapango', teatro: 'teatro' };
   const eventList = el('div', { className: 'ev-list', attrs: { 'aria-live': 'polite' } });
   const eventCount = el('a', { className: 'count-link', href: routes.eventos });
@@ -101,7 +102,7 @@ function renderHome() {
   ]);
   const purposeSection = section('paper', [sectionHeading('El lugar del canto', 'Una ciudad se reconoce en lo que comparte.', 'Cuicoyan reúne las historias, encuentros y escenarios que hacen visible la cultura cotidiana de CDMX. La exploración empieza en un evento, una voz o un lugar; la comunidad hace el resto.')]);
   const finalSection = section('', [el('div', { className: 'final-cta' }, [el('div', { className: 'prose' }, [el('span', { className: 'eyebrow', style: 'color:#fff', text: 'Súmate a la escena' }), el('h2', { text: 'Encuentra tu próximo escenario.' }), el('p', { text: 'Descubre la agenda y los espacios culturales que ya tienen ficha pública.' })]), linkButton('Explorar Cuicoyan', routes.explorar)])]);
-  $('#app').replaceWith(el('main', { id: 'contenido', className: 'home' }, [hero, communityStories(artists, venues), categorySection, eventsSection, mapSection, artistsSection, venuesSection, benefitsSection, purposeSection, finalSection]));
+  $('#app').replaceWith(el('main', { id: 'contenido', className: 'home' }, [hero, agendaOnly ? null : communityStories(artists, venues), categorySection, eventsSection, mapSection, artistsSection, venuesSection, agendaOnly ? null : benefitsSection, agendaOnly ? null : purposeSection, finalSection]));
   paintHome();
 }
 
@@ -120,13 +121,13 @@ function eventMatchesState(event, state) {
 
 function renderEvents() {
   const state = { date: 'all', zone: '', categoria: '', ...readUrlState() };
-  const isCartelera = new URLSearchParams(window.location.search).get('fuente') === CARTELERA_CDMX;
+  const isCartelera = routeForPath() === 'cartelera-cdmx' || new URLSearchParams(window.location.search).get('fuente') === CARTELERA_CDMX;
   const listing = isCartelera ? events.filter(carteleraEventUrl) : events;
   const zones = [...new Set([...(isCartelera ? [] : venues.map((venue) => venue.zone)), ...listing.map((event) => event.venueZone)].filter(Boolean))];
   renderEventsPage({
     items: listing.filter((item) => eventMatchesState(item, state)), zones, categories, state, eventCard,
     isCartelera, sourceCount: listing.length,
-    navigate: (next) => goWithState(routes.eventos, { ...next, fuente: isCartelera ? CARTELERA_CDMX : '' }),
+    navigate: (next) => goWithState(isCartelera ? routes.carteleraCdmx : routes.eventos, next),
   });
 }
 function renderArtists() { renderArtistsPage(artists, events); }
@@ -539,11 +540,33 @@ function renderCurrentRoute() {
   const scrollY = window.scrollY;
   resetPage();
   const route = routeForPath();
-  renderShell(route);
-  switch (route) {
-    case 'home': renderHome(); break; case 'comunidad': renderCommunity(artists, venues); break; case 'explorar': renderExplore(); break; case 'eventos': renderEvents(); break; case 'evento-detalle': renderDetail('event'); break; case 'artistas': renderArtists(); break; case 'artista-detalle': renderDetail('artist'); break; case 'foros': renderVenues(); break; case 'foro-detalle': renderDetail('venue'); break; case 'mapa': renderMap(); break; case 'favoritos': renderFavorites(); break; case 'onboarding': renderOnboarding(); break; case 'creadores': renderCreators(); break; case 'unete': renderJoin(); break; case 'invitacion': renderInvitation(); break; case 'admin': renderAdmin(); break; case 'cuenta': renderAccountPage(mountApp); break; case 'perfil': renderProfile(); break; case 'convocatorias': renderCalls(); break; case 'sobre': renderInfo('sobre'); break; case 'ayuda': renderInfo('ayuda'); break; case 'accesibilidad': renderInfo('accesibilidad'); break; case 'privacidad': renderInfo('privacidad'); break; case 'terminos': renderInfo('terminos'); break; default: renderNotFound();
+  renderShell(route === 'cartelera-cdmx' ? 'eventos' : route);
+  if (agendaOnly && isPilotRoute(route)) {
+    pageFrame({ eyebrow: 'Agenda cultural', title: 'Las cuentas todavía no están abiertas.', description: 'Puedes consultar la agenda y el mapa sin iniciar sesión. En esta edición no aceptamos registros ni publicaciones.', children: [section('', [linkButton('Ver agenda', routes.eventos), linkButton('Cómo funciona', routes.privacidad, true)])] });
+    renderFooter();
+    return;
   }
-  showLoginErrorNotice();
+  if (agendaOnly && route === 'convocatorias') {
+    pageFrame({ eyebrow: 'Agenda cultural', title: 'Aún no hay convocatorias verificadas', description: 'Encuentra actividades próximas en la agenda.', children: [section('', [linkButton('Ver agenda', routes.eventos)])] });
+    renderFooter();
+    return;
+  }
+  if (agendaOnly && ['privacidad', 'terminos', 'ayuda'].includes(route)) {
+    const guide = {
+      privacidad: ['Privacidad al navegar', 'Puedes usar esta agenda sin cuenta. No hay registro, formularios de envío de datos ni inicio de sesión. Tus favoritos, preferencias y tema se guardan en este navegador. Los enlaces de fuentes, recintos o mapas abren otros sitios, con sus propias políticas. Puedes borrar tus preferencias desde los ajustes del sitio en tu navegador. GitHub Pages aloja la agenda y registra la dirección IP de visita por seguridad.'],
+      terminos: ['Sobre esta agenda', 'Cuicoyan reúne información de fuentes públicas. Consulta la fuente oficial para confirmar los cambios de horario, acceso y disponibilidad. No vendemos boletos ni gestionamos reservas. La publicación comunitaria no está habilitada en esta edición.'],
+      ayuda: ['Ayuda para usar la agenda', 'Busca por fecha, categoría o recinto y abre la ficha para ver la fuente oficial. Puedes guardar tus favoritos sin cuenta. Para confirmar o corregir datos de un evento, consulta a su organizador mediante la fuente original. Cuicoyan aún no cuenta con un canal de soporte propio.'],
+    };
+    const [title, description] = guide[route];
+    const details = route === 'privacidad' ? el('p', {}, [el('a', { href: 'https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection', text: 'Cómo GitHub Pages trata los datos de visita', attrs: { rel: 'noopener noreferrer' } })]) : null;
+    pageFrame({ eyebrow: 'Información', title, description, children: [section('', [details, linkButton('Volver a la agenda', routes.eventos)])] });
+    renderFooter();
+    return;
+  }
+  switch (route) {
+    case 'home': renderHome(); break; case 'comunidad': renderCommunity(artists, venues); break; case 'explorar': renderExplore(); break; case 'cartelera-cdmx': case 'eventos': renderEvents(); break; case 'evento-detalle': renderDetail('event'); break; case 'artistas': renderArtists(); break; case 'artista-detalle': renderDetail('artist'); break; case 'foros': renderVenues(); break; case 'foro-detalle': renderDetail('venue'); break; case 'mapa': renderMap(); break; case 'favoritos': renderFavorites(); break; case 'onboarding': renderOnboarding(); break; case 'creadores': renderCreators(); break; case 'unete': renderJoin(); break; case 'invitacion': renderInvitation(); break; case 'admin': renderAdmin(); break; case 'cuenta': renderAccountPage(mountApp); break; case 'perfil': renderProfile(); break; case 'convocatorias': renderCalls(); break; case 'sobre': renderInfo('sobre'); break; case 'ayuda': renderInfo('ayuda'); break; case 'accesibilidad': renderInfo('accesibilidad'); break; case 'privacidad': renderInfo('privacidad'); break; case 'terminos': renderInfo('terminos'); break; default: renderNotFound();
+  }
+  if (!agendaOnly) showLoginErrorNotice();
   renderFooter();
   if (scrollY > 0) window.scrollTo(0, scrollY);
 }
@@ -584,7 +607,7 @@ const remoteVenuesLoad = loadRemoteSpaces().then((remoteSpaces) => {
 const publishedLoad = loadPublishedProfiles().then((loaded) => { if (loaded) { artists = getArtists(); venues = getVenues(); events = getEvents(); } return loaded; });
 const remoteCatalog = Promise.all([remoteArtistsLoad, remoteVenuesLoad, publishedLoad]).then(() => { remoteCatalogReady = true; });
 
-watchSessionFlag();
+if (!agendaOnly) watchSessionFlag();
 renderCurrentRoute();
 // Los perfiles aprobados llegan después del primer pintado: vuelve a pintar solo las páginas públicas de lectura.
 let catalogRepaintPending = false;

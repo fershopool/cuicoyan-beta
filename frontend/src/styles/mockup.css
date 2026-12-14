@@ -170,6 +170,14 @@
 .ev-audience { margin-top: .3rem; color: var(--muted); font-size: .8rem; }
 .ev-price { position: absolute; z-index: 2; right: 1.15rem; bottom: .95rem; color: var(--primary); font: 800 1.35rem/1 var(--font-app); letter-spacing: -.02em; text-shadow: 0 1px 10px var(--surface); }
 .ev-card[data-photo] .ev-price { color: #fff; text-shadow: 0 2px 12px rgb(0 0 0 / 65%); }
+.ev-card[data-artwork="no"] { min-height: 0; padding-right: 1.15rem; }
+.ev-card[data-artwork="no"] .ev-date { max-width: calc(100% - 2rem); }
+.ev-card[data-artwork="no"] .ev-price {
+  position: static; justify-self: start; max-width: 100%; margin-top: .4rem; padding: .34rem .6rem;
+  border: 1px solid var(--border); border-radius: .6rem; color: var(--noche);
+  background: color-mix(in srgb, var(--noche) 8%, var(--surface));
+  font-size: 1rem; line-height: 1.25; text-shadow: none; overflow-wrap: anywhere;
+}
 .ev-card .favorite-button { z-index: 3; }
 .ev-card:focus-within { outline: 3px solid var(--primary); outline-offset: 3px; }
 .demo-note { margin-top: .9rem; color: var(--muted-soft); font-size: .78rem; text-align: center; }
@@ -521,6 +529,9 @@
 
 /* ---- Ficha de evento ----------------------------------------------------- */
 .detail-hero { position: relative; display: grid; min-height: 320px; align-items: end; overflow: hidden; border: 2px solid transparent; border-radius: 28px; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg, var(--primary), var(--orange)) border-box; box-shadow: var(--card-shadow); }
+.detail-hero.no-photo { min-height: 0; align-items: start; }
+.detail-hero.no-photo .detail-hero-copy { max-width: 100%; }
+.detail-hero-art:empty { display: none; }
 .detail-hero-art { position: absolute; top: 0; right: 0; bottom: 0; width: 66%; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 42%); mask-image: linear-gradient(90deg, transparent 0, #000 42%); }
 .detail-img { width: 100%; height: 100%; object-fit: cover; object-position: right center; }
 .detail-hero-copy { position: relative; display: grid; gap: .55rem; max-width: 58%; padding: 1.4rem; }
@@ -531,7 +542,7 @@
 .detail-facts > div { display: grid; grid-template-columns: 38px 1fr; column-gap: .6rem; padding: .85rem; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
 .detail-facts .ic { grid-row: span 2; color: var(--primary); }
 .detail-facts dt { color: var(--muted); font-size: .76rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-.detail-facts dd { margin: 0; font-weight: 700; }
+.detail-facts dd { min-width: 0; margin: 0; font-weight: 700; overflow-wrap: anywhere; }
 .detail-actions { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.2rem; }
 .fav-action { display: inline-flex; min-height: 50px; align-items: center; gap: .55rem; padding: 0 1.3rem; border: 1.5px solid color-mix(in srgb, var(--primary) 55%, transparent); border-radius: 999px; background: var(--surface); color: var(--primary); font: 700 .98rem var(--font-app); cursor: pointer; }
 .fav-action .filled svg { fill: currentColor; }
@@ -740,3 +751,9 @@ a:hover img.avatar-full, button:hover img.avatar-full, article:hover img.avatar-
   border-radius: .9rem; background: #e5f7ec; color: #145332;
 }
 .ev-card .cartelera-badge { position: relative; z-index: 2; }
+
+@media (max-width: 420px) {
+  .detail-facts { grid-template-columns: minmax(0, 1fr); }
+  .detail-facts > div { padding: .6rem .7rem; }
+  .ev-card[data-artwork="no"] { padding-right: .8rem; }
+}
