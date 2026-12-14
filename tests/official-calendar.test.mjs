@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import catalogue from '../frontend/src/data/official-calendar.json' with { type: 'json' };
 import { validateOfficialCalendar, calendarPresentation, officialSourceUrl, mergeCalendarListings } from '../frontend/src/services/official-calendar.js';
 import { routes, routeForPath, detailSlug } from '../frontend/src/config/routes.js';
+import { searchItems } from '../frontend/src/services/search.service.js';
 import { extractCandidates } from '../scripts/agenda-oficial.mjs';
 
 const now = new Date('2026-12-15T03:00Z'); // Todavía es 14 en CDMX.
@@ -85,4 +86,11 @@ test('JSON-LD candidates from downloaded HTML never trust suggested source redir
   assert.equal(extracted.candidates[0].review, 'pendiente');
   assert.equal(extracted.candidates[0].original, null);
   assert.throws(() => extractCandidates(html, 'https://example.org'));
+});
+
+test('exploration finds the venue and its current events by verified short names', () => {
+  const all = calendarPresentation(catalogue, [], now);
+  const hits = searchItems([...all.active, ...all.venues], { q: 'cenart' }, all.active, now);
+  assert.equal(hits.some(({ id }) => id === 'guia-cenart'), true);
+  assert.equal(hits.some(({ title }) => title === 'Corte Sagrado: tijera y trama'), true);
 });

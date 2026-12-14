@@ -105,7 +105,7 @@ export function calendarPresentation(value, communityVenues = [], now = new Date
     const community = communityVenues.find((p) => p.id === v.communityProfileId && p.source === 'comunidad' && p.contentStatus === 'published' && p.isDemo === false);
     return [v.key, { editorial: v, community, item: {
       ...PUBLIC, ...sourceInfo(value.sources[v.source]), id: 'guia-' + v.key, slug: 'guia-' + v.key,
-      name: v.name, address: v.address, zone: v.zone, description: 'Ficha informativa reunida por Cuicoyan a partir de una fuente externa.',
+      name: v.name, address: v.address, zone: v.zone, aliases: v.aliases || [], description: 'Ficha informativa reunida por Cuicoyan a partir de una fuente externa.',
       categorySlugs: v.categories, categories: v.categories.map((c) => CATEGORIES.get(c)), coordinates: v.coordinates || null, mapVisible: Boolean(v.coordinates),
       communityVenueSlug: community?.slug || '',
     } }];

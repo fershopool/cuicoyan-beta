@@ -352,7 +352,7 @@ export function renderVenuesPage(venues, events = []) {
   const count = el('span', { className: 'app-count' });
   const paint = () => {
     const searching = Boolean(input.value.trim());
-    const items = venues.filter((venue) => searching ? matchesQuery(`${venue.name} ${venue.zone} ${venue.description} ${(venue.categories || []).join(' ')} ${profileEventsText(venue, events)}`, input.value) : true);
+    const items = venues.filter((venue) => searching ? matchesQuery(`${venue.name} ${venue.zone} ${venue.description} ${(venue.aliases || []).join(' ')} ${(venue.categories || []).join(' ')} ${profileEventsText(venue, events)}`, input.value) : true);
     count.textContent = `${items.length} resultado${items.length === 1 ? '' : 's'}`;
     const empty = el('div', { className: 'empty-state' }, [el('h3', { text: 'No encontramos espacios' }), el('p', { className: 'muted', text: 'Prueba con otra palabra.' })]);
     list.replaceChildren(...(items.length ? items.map(venueRow) : [empty]));

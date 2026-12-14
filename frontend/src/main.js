@@ -4,6 +4,7 @@ import { matchesCityDate } from './utils/cdmx-calendar.js';
 import { readUrlState, goWithState } from './utils/url-state.js';
 import { getEvents, getArtists, getVenues, getCategories, getEvent, getArtist, getVenue, getVenueById, getCalls, getHelp, loadRemoteEvents, loadRemoteEvent, loadRemoteSpaces, loadRemoteArtists, loadPublishedProfiles } from './services/content.service.js';
 import { searchItems } from './services/search.service.js';
+import { matchesQuery } from './services/search-logic.js';
 import { getFavorites, isFavorite, toggleFavorite } from './services/favorites.service.js';
 import { communityStories, renderCommunity } from './components/social-feed.js';
 import { renderAccountPage } from './components/account-page.js';
@@ -109,9 +110,8 @@ function renderExplore() {
 }
 
 function eventMatchesState(event, state) {
-  const query = state.q.toLowerCase().trim();
-  const searchable = `${event.title || ''} ${event.description || ''} ${event.venueName || ''} ${event.venueZone || ''} ${(event.categorySlugs || []).join(' ')}`.toLowerCase();
-  if (query && !searchable.includes(query)) return false;
+  const searchable = [event.title, event.description, event.venueName, event.venueRoom, event.venueZone, ...(event.venueAliases || []), ...(event.categorySlugs || [])].filter(Boolean).join(' ');
+  if (!matchesQuery(searchable, state.q)) return false;
   if (state.zone && event.venueZone !== state.zone) return false;
   if (state.categoria && !(event.categorySlugs || []).includes(state.categoria)) return false;
   return matchesCityDate(event.startsAt, state.date);
