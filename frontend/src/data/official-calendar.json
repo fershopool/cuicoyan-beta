@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "timeZone": "America/Mexico_City",
+  "sources": {
+    "luces-invierno": {
+      "url": "https://www.cultura.cdmx.gob.mx/comunicacion/nota/483-26",
+      "credit": "Secretaría de Cultura de la Ciudad de México",
+      "reviewedOn": "2026-12-14"
+    },
+    "posadas-bosque": {
+      "url": "https://www.gob.mx/cultura/prensa/el-complejo-cultural-los-pinos-presenta-posadas-en-el-bosque-una-celebracion-con-pastorela-musica-observacion-de-estrellas?idiom=es",
+      "credit": "Secretaría de Cultura del Gobierno de México",
+      "reviewedOn": "2026-12-14"
+    },
+    "sitio-los-pinos": {
+      "url": "https://lospinos.cultura.gob.mx/",
+      "credit": "Complejo Cultural Los Pinos",
+      "reviewedOn": "2026-12-14"
+    },
+    "corte-sagrado": {
+      "url": "https://cenart.gob.mx/eventos/exposicion-corte-sagrado-tijera-y-trama-2/",
+      "credit": "Centro Nacional de las Artes (Cenart)",
+      "reviewedOn": "2026-12-14"
+    }
+  },
+  "venues": [
+    {
+      "key": "zocalo",
+      "name": "Zócalo de la Ciudad de México",
+      "zone": "Cuauhtémoc",
+      "address": "Plaza de la Constitución",
+      "source": "luces-invierno",
+      "identityStatus": "verified",
+      "categories": [
+        "musica"
+      ],
+      "aliases": [
+        "Zócalo",
+        "Zócalo capitalino",
+        "Plaza de la Constitución"
+      ]
+    },
+    {
+      "key": "complejo-los-pinos",
+      "name": "Complejo Cultural Los Pinos",
+      "zone": "Miguel Hidalgo",
+      "address": "Calzada del Rey s/n, Bosque de Chapultepec, I Sección",
+      "source": "sitio-los-pinos",
+      "identityStatus": "verified",
+      "categories": [
+        "musica",
+        "teatro",
+        "talleres"
+      ],
+      "aliases": [
+        "Los Pinos"
+      ]
+    },
+    {
+      "key": "cenart",
+      "name": "Centro Nacional de las Artes",
+      "zone": "Coyoacán",
+      "address": "Av. Río Churubusco 79, Churubusco Country Club",
+      "source": "corte-sagrado",
+      "identityStatus": "verified",
+      "categories": [],
+      "aliases": [
+        "Cenart"
+      ]
+    }
+  ],
+  "events": [
+    {
+      "key": "posadas-en-el-bosque-2026",
+      "status": "approved",
+      "title": "Posadas en el Bosque",
+      "summary": "Festival de invierno con actividades de música, circo y talleres. Consulta el programa para ver los horarios de cada actividad.",
+      "source": "posadas-bosque",
+      "venue": "complejo-los-pinos",
+      "room": null,
+      "price": "Entrada libre",
+      "categories": [
+        "musica",
+        "teatro",
+        "talleres"
+      ],
+      "occurrences": [
+        {
+          "day": "2026-12-18",
+          "time": "10:00",
+          "endTime": "19:00"
+        },
+        {
+          "day": "2026-12-19",
+          "time": "10:00",
+          "endTime": "19:00"
+        },
+        {
+          "day": "2026-12-20",
+          "time": "10:00",
+          "endTime": "19:00"
+        }
+      ]
+    },
+    {
+      "key": "jot-dog-luces-2026",
+      "status": "approved",
+      "title": "Jot Dog",
+      "summary": "Concierto del programa Luces de Invierno 2026 en la Plaza de la Constitución.",
+      "source": "luces-invierno",
+      "venue": "zocalo",
+      "room": "Escenario principal de Luces de Invierno",
+      "price": "Entrada libre",
+      "categories": [
+        "musica"
+      ],
+      "occurrences": [
+        {
+          "day": "2026-12-20",
+          "time": "19:55"
+        }
+      ]
+    },
+    {
+      "key": "raymix-luces-2026",
+      "status": "approved",
+      "title": "Raymix",
+      "summary": "Concierto del programa Luces de Invierno 2026 en la Plaza de la Constitución.",
+      "source": "luces-invierno",
+      "venue": "zocalo",
+      "room": "Escenario principal de Luces de Invierno",
+      "price": "Entrada libre",
+      "categories": [
+        "musica"
+      ],
+      "occurrences": [
+        {
+          "day": "2026-12-22",
+          "time": "19:25"
+        }
+      ]
+    },
+    {
+      "key": "corte-sagrado-cenart",
+      "status": "approved",
+      "title": "Corte Sagrado: tijera y trama",
+      "summary": "Exposición dedicada al trabajo de Humberto Spíndola. Consulta en la fuente la vigencia y los horarios de visita de otros días.",
+      "source": "corte-sagrado",
+      "venue": "cenart",
+      "room": "Vestíbulo de la Biblioteca de las Artes",
+      "price": "Entrada libre",
+      "categories": [],
+      "occurrences": [
+        {
+          "day": "2026-12-19",
+          "time": "10:00",
+          "endTime": "17:30"
+        }
+      ]
+    }
+  ]
+}

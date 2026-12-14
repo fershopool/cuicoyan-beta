@@ -1,3 +1,4 @@
+import { hasEventNotice, noticeCount, EVENT_NOTICES_CHANGED, PLAN_NOTICES_ID } from '../services/event-notices.js';
 import { isMissingSocialSchema } from '../services/social-readiness.service.js';
 import { el, announce } from '../utils/dom.js';
 import { routes } from '../config/routes.js';
@@ -64,13 +65,14 @@ export function eventParticipation(item) {
 
 export function plansSection(userId) {
   const body = el('div', { className: 'hub-list' });
-  const section = el('section', { className: 'profile-block' }, [el('h2', { text: 'Mis planes y avisos' }), body]);
+  const section = el('section', { id: PLAN_NOTICES_ID, className: 'profile-block', attrs: { 'aria-labelledby': PLAN_NOTICES_ID + '-title' } }, [el('h2', { id: PLAN_NOTICES_ID + '-title', text: 'Mis planes y avisos' }), body]);
   const message = notice();
   section.append(message);
   async function paint() {
     const rows = await myPlans(userId);
+    window.dispatchEvent(new CustomEvent(EVENT_NOTICES_CHANGED, { detail: { userId, count: noticeCount(rows) } }));
     const entries = rows.map(({ event_id: id, events: event, response, seen_change: seen }) => {
-      const changed = event && Date.parse(event.changed_at) > Date.parse(seen);
+      const changed = hasEventNotice({ events: event, seen_change: seen });
       const text = !event ? 'Ya no está disponible' : event.cancelled ? 'Cancelado' : changed ? 'Cambió el evento' : planLabels[response];
       const details = el('div', { className: 'hub-text' }, [el('strong', { text }), event ? el('p', {}, [link(id, event.title), ' · ' + when(event.starts_at) + ' CDMX']) : null]);
       const save = (next) => async (e) => {
@@ -79,11 +81,11 @@ export function plansSection(userId) {
         try { await setPlan(userId, id, response, next, event?.changed_at); await paint(); message.textContent = next ? 'Aviso leído.' : 'Se quitó de tus planes.'; }
         catch { button.disabled = false; message.textContent = 'No pudimos guardar los cambios.'; }
       };
-      return el('article', { className: 'hub-card' }, [details, changed && !event.cancelled && Date.parse(event.starts_at) > Date.now() ? control('Marcar leído', save(response)) : null, control('Quitar', save(null))]);
+      return el('article', { className: 'hub-card' }, [details, changed && !event.cancelled && Date.parse(event.starts_at) > Date.now() ? control('Marcar leído', save(response)) : null, control(event?.cancelled ? 'Quitar plan cancelado' : 'Quitar', save(null))]);
     });
     body.replaceChildren(...(entries.length ? entries : [el('p', { className: 'muted', text: 'Marca «Me interesa» o «Voy» en un evento para consultar aquí sus cambios y cancelaciones.' })]));
   }
-  paint().catch((error) => { message.textContent = isMissingSocialSchema(error) ? 'Los avisos de eventos aún no están habilitados.' : 'No pudimos consultar tus planes.'; });
+  paint().then(() => { if (section.isConnected && location.hash === '#' + PLAN_NOTICES_ID) section.scrollIntoView(); }).catch((error) => { message.textContent = isMissingSocialSchema(error) ? 'Los avisos de eventos aún no están habilitados.' : 'No pudimos consultar tus planes.'; });
   return section;
 }
 

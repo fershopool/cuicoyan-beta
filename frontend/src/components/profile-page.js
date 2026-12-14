@@ -1,4 +1,6 @@
 // Página /perfil/: con sesión de Google crea y edita el perfil de artista o foro en Supabase; sin sesión pide iniciar sesión.
+import { getVenue } from '../services/content.service.js';
+import { OFFICIAL_SOURCE } from '../services/official-calendar.js';
 import { el, announce } from '../utils/dom.js';
 import { routes } from '../config/routes.js';
 import { isConfigured, getSession, signInWithGoogle, signOut } from '../services/supabase.service.js';
@@ -11,6 +13,12 @@ import { renderProfileEditor } from './profile-editor.js';
 import { renderVenueEditor } from './venue-editor.js';
 import { renderProfileHub } from './profile-hub.js';
 
+const CLAIM_KEY = 'cuicoyan:pending-venue-onboarding';
+const claimVenue = (slug) => {
+  if (!String(slug || '').startsWith('guia-') || slug==='guia-zocalo') return null;
+  const venue=getVenue(slug);
+  return venue?.source===OFFICIAL_SOURCE && !venue.communityVenueSlug ? venue : null;
+};
 const KIND_LABEL = { artista: 'artista', foro: 'foro' };
 
 function page(children) {
@@ -25,7 +33,10 @@ export async function renderProfilePage(mount) {
   if (!session) { mount(loginPage()); return; }
 
   const query = new URLSearchParams(window.location.search);
-  const kind = query.get('tipo');
+  let savedClaim = '';
+  try { savedClaim=sessionStorage.getItem(CLAIM_KEY) || ''; sessionStorage.removeItem(CLAIM_KEY); } catch { /* a blocked cache only drops autofill */ }
+  const claim = claimVenue(query.get('recinto') || (!query.get('tipo') ? savedClaim : ''));
+  const kind = claim ? 'foro' : query.get('tipo');
   if (kind !== 'artista' && kind !== 'foro') {
     let own;
     try { own = (await Promise.all(['artista', 'foro'].map(async (k) => (await listMine(k)).map((item) => ({ ...item, kind: k }))))).flat(); }
@@ -38,7 +49,7 @@ export async function renderProfilePage(mount) {
   try { list = await listMine(kind); } catch { mount(errorPage('No pudimos cargar tus perfiles. Inténtalo más tarde.')); return; }
   const id = query.get('id');
   const profile = list.find((item) => item.id === id);
-  if (!profile) { mount(listPage(kind, list, { missing: Boolean(id), mount })); return; }
+  if (!profile) { mount(listPage(kind, list, { missing: Boolean(id), mount, claim })); return; }
   try { mount(await editorPage(kind, profile, mount)); } catch { mount(errorPage('No pudimos abrir tu perfil. Inténtalo más tarde.')); }
 }
 
@@ -50,6 +61,8 @@ function loginPage() {
 }
 
 function signIn() {
+  const claim=claimVenue(new URLSearchParams(window.location.search).get('recinto'));
+  try { if (claim) sessionStorage.setItem(CLAIM_KEY,claim.slug); } catch { /* profile creation remains available */ }
   signInWithGoogle(`${window.location.origin}${routes.perfil}`).catch(() => announce('No pudimos iniciar tu sesión. Inténtalo de nuevo.'));
 }
 
@@ -59,11 +72,11 @@ function errorPage(message) {
 }
 
 // Lista de perfiles del tipo elegido y formulario para crear un borrador nuevo.
-function listPage(kind, list, { missing, mount }) {
+function listPage(kind, list, { missing, mount, claim }) {
   const label = KIND_LABEL[kind];
   const full = !canCreate(list.length);
   const error = el('p', { className: 'pe-error form-error', attrs: { role: 'alert' } });
-  const nameInput = el('input', { id: 'pp-name', type: 'text', name: 'name', maxLength: 160, required: true, disabled: full, attrs: { autocomplete: 'off' } });
+  const nameInput = el('input', { id: 'pp-name', type: 'text', name: 'name', maxLength: 160, value:claim?.name || '', required: true, disabled: full, attrs: { autocomplete: 'off' } });
   const submit = el('button', { className: 'button', type: 'submit', text: 'Crear borrador', disabled: full });
   const form = el('form', { className: 'pe-form', attrs: { novalidate: '' } }, [
     el('div', { className: 'pe-field wide' }, [el('label', { htmlFor: 'pp-name', text: kind === 'foro' ? 'Nombre del foro' : 'Nombre público' }), nameInput]),
@@ -93,6 +106,7 @@ function listPage(kind, list, { missing, mount }) {
   return page([
     el('header', { className: 'app-head' }, [el('div', {}, [el('span', { className: 'eyebrow', text: 'Mi perfil' }), el('h1', { text: list.length ? `Tus perfiles de ${label}` : `Crea tu perfil de ${label}` })])]),
     el('p', { className: 'profile-kind-switch' }, [el('a', { href: routes.perfil, text: 'Cambiar tipo de perfil' })]),
+    claim ? el('p', { className: 'notice', text: 'Usa una cuenta de trabajo autorizada para representar a ' + claim.name + '. Crear el borrador no vincula tu cuenta al recinto: completa la ficha y envíala a revisión.' }) : null,
     missing ? el('p', { className: 'notice', text: 'No encontramos ese perfil en tu cuenta.' }) : null,
     items.length ? el('ul', { className: 'profile-list' }, items) : null,
     full ? el('p', { className: 'notice', text: `Ya tienes ${MAX_PER_KIND} perfiles de ${label}. Es el máximo por tipo.` }) : null,

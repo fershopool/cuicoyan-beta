@@ -6,6 +6,8 @@ import { getSession, signInWithGoogle, signOut, isConfigured } from '../services
 import { displayNameFrom, avatarFrom } from '../services/supabase-logic.js';
 import { syncFavorites, endFavoritesSession, clearFavorites } from '../services/favorites.service.js';
 import { icon } from './icons.js';
+import { myPlans } from '../services/events.service.js';
+import { noticeCount, noticesLabel, EVENT_NOTICES_CHANGED, PLAN_NOTICES_ID } from '../services/event-notices.js';
 
 const nav = [
   ['Inicio', routes.home, 'home'], ['Comunidad', routes.comunidad, 'comunidad'], ['Explorar', routes.explorar, 'explorar'], ['Eventos', routes.eventos, 'eventos'],
@@ -55,17 +57,42 @@ export function renderShell(routeKey) {
   document.body.append(dock);
   document.body.append(el('div', { className: 'bg-flora', attrs: { 'aria-hidden': 'true' } }));
   document.body.append(el('div', { id: 'site-live', className: 'sr-only', attrs: { 'aria-live': 'polite', 'aria-atomic': 'true' } }));
-  void mountSessionButton(header);
+  void mountSessionButton(header, dock);
   setupShell();
 }
 
 // Encabezado con la sesión de Google (Supabase). Sin configuración no aparece nada y la página sigue funcionando.
-async function mountSessionButton(header) {
+let paintLiveNotices;
+if (typeof window !== 'undefined') window.addEventListener(EVENT_NOTICES_CHANGED, (event) => paintLiveNotices?.(event.detail));
+
+async function mountSessionButton(header, dock) {
   if (!isConfigured()) return;
   let session;
   try { session = await getSession(); } catch { return; } // p. ej. CSP de /unete, /invitacion y /admin: sin botón, sin romper
+  if (!header.isConnected) return;
   paintAccount(header, session);
   if (!session) return;
+  const userId = session.user.id;
+  const mobileAccount = dock.querySelector('[data-tone="cuenta"]');
+  const links = [...header.querySelectorAll('[data-account="me"]'), mobileAccount].filter(Boolean);
+  const original = links.map((link) => ({ link, href: link.href, label: link.getAttribute('aria-label') || 'Mi cuenta' }));
+  let received = false;
+  function paintCount(count) {
+    const status = noticesLabel(count);
+    for (const { link, href, label } of original) {
+      link.href = status ? routes.cuenta + '#' + PLAN_NOTICES_ID : href;
+      link.setAttribute('aria-label', status ? `${label}, ${status}` : label);
+      link.querySelector('.account-notice-count')?.remove();
+      if (status) link.append(el('span', { className: 'account-notice-count', text: String(count), attrs: { 'aria-hidden': 'true' } }));
+    }
+  }
+  paintLiveNotices = (detail) => {
+    if (!header.isConnected || !detail || detail.userId !== userId || !Number.isInteger(detail.count)) return;
+    received = true; paintCount(detail.count);
+  };
+  void myPlans(userId).then((plans) => {
+    if (header.isConnected && !received) paintCount(noticeCount(plans));
+  }).catch(() => { /* red o migración: no se muestra un contador engañoso */ });
   try {
     const changed = await syncFavorites(session.user.id);
     if (changed) window.dispatchEvent(new Event('cuicoyan:favorites-sync'));
